@@ -305,8 +305,9 @@ describe('reading news', () => {
     cover = `/media/${r.body.news.cover_path}`;
   });
 
-  test('the story ends with the sender\'s contact', async () => {
-    assert.deepEqual((await staff.call('GET', `/api/news/${id}`)).body.story.contact, { kind: 'link', value: 'https://line.me/R/ti/p/@sru' });
+  test('the sender\'s contact is shown to the PR team only', async () => {
+    assert.deepEqual((await pr.call('GET', `/api/news/${id}`)).body.story.contact, { kind: 'link', value: 'https://line.me/R/ti/p/@sru' });
+    assert.equal((await staff.call('GET', `/api/news/${id}`)).body.story.contact, null, 'not the sender or other readers');
   });
 
   test('internal story is a locked card for signed-out readers and students', async () => {
