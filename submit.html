@@ -154,6 +154,22 @@
       background-repeat: no-repeat; background-position: right 16px center;
     }
 
+    /* Combobox list (หน่วยงาน) */
+    .cbx-list {
+      position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; max-height: 20rem; overflow-y: auto; overscroll-behavior: contain;
+      padding: 6px; border: 1px solid rgb(var(--line)); border-radius: 1rem; background: rgb(var(--surface)); box-shadow: var(--shadow-float);
+      transform-origin: top center; animation: cbx-in .25s var(--spring);
+    }
+    @keyframes cbx-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+    .cbx-head { padding: 10px 12px 4px; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: rgb(var(--ink-2)); }
+    .cbx-opt { cursor: pointer; padding: 9px 12px; border-radius: .75rem; font-size: 15px; line-height: 1.6; color: rgb(var(--ink)); transition: transform .2s var(--spring); }
+    .cbx-opt:hover { background: rgb(var(--surface-2)); }
+    .cbx-opt.is-active { background: rgb(var(--purple-soft)); outline: 2px solid rgb(var(--purple)); outline-offset: -2px; }
+    .cbx-opt:active { transform: scale(.99); }
+    .cbx-opt[aria-selected="true"] { font-weight: 600; color: rgb(var(--purple)); }
+    .cbx-empty { padding: 12px; font-size: 14px; line-height: 1.6; color: rgb(var(--ink-2)); }
+    @media (prefers-reduced-motion: reduce) { .cbx-list { animation: none; } .cbx-opt { transition: none; } }
+
     /* Selectable option cards (radio/checkbox inside label) */
     .opt { position: relative; isolation: isolate; cursor: pointer; }
     .opt input { position: absolute; opacity: 0; pointer-events: none; }
@@ -600,8 +616,13 @@
               </div>
 
               <div>
-                <label for="unit" class="mb-2 block font-display text-[15px] font-semibold"><span data-text="unitLabel">หน่วยงานเจ้าของข่าว</span> <span class="text-brand">*</span></label>
-                <select id="unit" name="unit" required class="field sel h-14 w-full rounded-2xl pl-4 pr-12 text-[16px]" aria-describedby="unitHint unitError"></select>
+                <label for="unitInput" id="unitLabel" class="mb-2 block font-display text-[15px] font-semibold"><span data-text="unitLabel">หน่วยงานเจ้าของข่าว</span> <span class="text-brand">*</span></label>
+                <!-- Combobox: type to filter, pick from the list only (the server accepts listed units only); the hidden select keeps the value -->
+                <select id="unit" name="unit" hidden></select>
+                <div class="cbx relative">
+                  <input id="unitInput" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="unitList" autocomplete="off" spellcheck="false" placeholder="พิมพ์ค้นหา หรือเลือกหน่วยงาน" class="field sel h-14 w-full rounded-2xl pl-4 pr-12 text-[16px]" aria-describedby="unitHint unitError">
+                  <div id="unitList" role="listbox" aria-labelledby="unitLabel" class="cbx-list" hidden></div>
+                </div>
                 <p id="unitHint" class="mt-2 text-[13px] text-ink2">ดึงจากสังกัดในโปรไฟล์ของคุณ เปลี่ยนได้หากส่งแทนหน่วยงานอื่น</p>
                 <p id="unitError" class="mt-2 text-[14px] font-medium text-brand" hidden>เลือกหน่วยงาน</p>
               </div>
@@ -1255,8 +1276,100 @@
       const keep = $('#unit').value;
       $('#unit').innerHTML = '<option value="">เลือกหน่วยงาน</option>' +
         groups.map((g) => `<optgroup label="${esc(g.label)}">${g.units.map((u) => `<option${u === (keep || myUnit) ? ' selected' : ''}>${esc(u)}</option>`).join('')}</optgroup>`).join('');
+      unitBox.sync();
       $('#submitLabel').textContent = type ? submitText() : $('#submitLabel').textContent;
     }
+
+    // ---- หน่วยงาน combobox: filters the hidden select's options; only a listed unit can be picked ----
+    const unitBox = (() => {
+      const sel = $('#unit'), input = $('#unitInput'), list = $('#unitList');
+      let shown = [], active = -1;
+      const norm = (s) => s.toLowerCase().replace(/\s+/g, '');
+      const units = () => [...sel.options].filter((o) => o.value).map((o) => ({ value: o.value, group: o.parentElement.label || '' }));
+      const sync = () => { input.value = sel.value; };
+      function close() {
+        list.hidden = true; active = -1;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+      }
+      function setActive(i) {
+        const opts = list.querySelectorAll('[role=option]');
+        opts.forEach((o) => o.classList.remove('is-active'));
+        active = opts.length ? (i + opts.length) % opts.length : -1;
+        if (active < 0) return input.removeAttribute('aria-activedescendant');
+        opts[active].classList.add('is-active');
+        input.setAttribute('aria-activedescendant', opts[active].id);
+        opts[active].scrollIntoView({ block: 'nearest' });
+      }
+      function open(filter) {
+        const q = norm(filter);
+        shown = units().filter((u) => !q || norm(u.value).includes(q) || norm(u.group).includes(q));
+        list.replaceChildren();
+        if (!shown.length) {
+          const p = document.createElement('div');
+          p.className = 'cbx-empty'; p.setAttribute('role', 'presentation'); p.textContent = 'ไม่พบหน่วยงานที่ค้นหา ลองพิมพ์คำอื่น';
+          list.append(p);
+        }
+        let box = list, last = null;
+        shown.forEach((u, i) => {
+          if (u.group !== last) {
+            last = u.group;
+            box = document.createElement('div');
+            box.setAttribute('role', 'group');
+            if (u.group) {
+              const h = document.createElement('div');
+              h.className = 'cbx-head'; h.id = `unitGroup${i}`; h.setAttribute('role', 'presentation'); h.textContent = u.group;
+              box.setAttribute('aria-labelledby', h.id); box.append(h);
+            }
+            list.append(box);
+          }
+          const o = document.createElement('div');
+          o.className = 'cbx-opt'; o.id = `unitOpt${i}`; o.setAttribute('role', 'option'); o.textContent = u.value;
+          o.setAttribute('aria-selected', String(u.value === sel.value));
+          o.dataset.i = String(i);
+          box.append(o);
+        });
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        const cur = shown.findIndex((u) => u.value === sel.value);
+        setActive(q ? 0 : cur);
+        if (active < 0) list.scrollTop = 0;
+      }
+      function pick(i) {
+        const u = shown[i];
+        if (!u) return;
+        sel.value = u.value; sync(); close();
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      // Leaving the box: keep an exact match, empty clears, anything else goes back to the chosen unit
+      function commit() {
+        const typed = input.value.trim();
+        const hit = units().find((u) => norm(u.value) === norm(typed));
+        if (!typed && sel.value) { sel.value = ''; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        else if (hit && hit.value !== sel.value) { sel.value = hit.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        sync(); close();
+      }
+      input.addEventListener('click', () => (list.hidden ? open('') : close()));
+      input.addEventListener('input', () => open(input.value));
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (list.hidden) return open('');
+          setActive(active + (e.key === 'ArrowDown' ? 1 : -1));
+        } else if (e.key === 'Enter' && !list.hidden) {
+          e.preventDefault();
+          pick(active);
+        } else if (e.key === 'Escape' && !list.hidden) {
+          e.preventDefault();
+          sync(); close();
+        }
+      });
+      // mousedown keeps focus in the box, so blur does not close the list before the click lands
+      list.addEventListener('mousedown', (e) => e.preventDefault());
+      list.addEventListener('click', (e) => { const o = e.target.closest('[role=option]'); if (o) pick(Number(o.dataset.i)); });
+      return { sync };
+    })();
     const submitText = () => (guest ? 'เข้าสู่ระบบเพื่อส่ง' : editing ? 'ส่งงานที่แก้ไขแล้ว' : TYPES[type].submit);
     document.querySelectorAll('[data-dev]').forEach((b) => b.addEventListener('click', () => { saveDraft(); leaving = true; window.devLogin(b.dataset.dev); }));
 
@@ -1600,7 +1713,7 @@
       { key: 'date', for: 'news video', label: () => 'วันที่และหน่วยงาน', ok: () => !!val('eventDate') && !!val('unit'), focus: '#eventDate' },
       { key: 'desc', for: 'video banner', label: () => TYPES[type].descLabel, ok: descOk, focus: '#desc' },
       { key: 'designer', for: 'banner', label: () => (radio('creditKind') === 'source' ? 'ที่มาของงาน' : 'ผู้ออกแบบ'), ok: () => !!val('designer'), focus: '#designer' },
-      { key: 'unit', for: 'banner', label: () => 'หน่วยงาน', ok: () => !!val('unit'), focus: '#unit' },
+      { key: 'unit', for: 'banner', label: () => 'หน่วยงาน', ok: () => !!val('unit'), focus: '#unitInput' },
       { key: 'cat', for: 'news video banner', label: () => 'ประเภทข่าว', ok: () => cats().length > 0, focus: 'input[name=category]' },
       { key: 'content', for: 'news', label: () => prWrites() ? 'เอกสารให้ PR เขียนข่าว' : radio('contentMode') === 'own' ? `เนื้อหาอย่างน้อย ${MIN_BODY} ตัวอักษร` : 'เนื้อหาข่าว', ok: contentOk,
         focus: () => !radio('contentMode') ? 'input[name=contentMode]' : prWrites() ? '#attachInput' : '#body' },
@@ -1850,7 +1963,7 @@
         ['video banner', '#descError', !descOk(), $('#desc')],
         ['banner', '#designerError', !val('designer'), $('#designer'), null, radio('creditKind') === 'source' ? 'กรอกที่มาของงาน' : 'กรอกชื่อผู้ออกแบบ'],
         ['news video', '#dateError', !val('eventDate'), $('#eventDate')],
-        ['news video banner', '#unitError', !val('unit'), $('#unit')],
+        ['news video banner', '#unitError', !val('unit'), $('#unitInput')],
         ['news video banner', '#catError', !cats().length, $('#catSet'), 'input[name=category]'],
         ['news', '#modeError', !mode, $('#modeSet'), 'input[name=contentMode]'],
         ['news', '#bodyError', mode === 'own' && val('body').length < MIN_BODY, $('#body')],
@@ -1885,7 +1998,7 @@
       if (id === 'desc' && descOk()) setError('#descError', false, e.target);
       if (id === 'body' && val('body').length >= MIN_BODY) setError('#bodyError', false, e.target);
       if (id === 'eventDate' && val('eventDate')) setError('#dateError', false, e.target);
-      if (id === 'unit' && val('unit')) setError('#unitError', false, e.target);
+      if (id === 'unit' && val('unit')) setError('#unitError', false, $('#unitInput'));
       if (id === 'videoLink' && videoOk()) setError('#videoError', false, e.target);
       if (id === 'albumUrl' && albumOk()) setError('#albumError', false, e.target);
       if (id === 'designer' && val('designer')) setError('#designerError', false, e.target);
@@ -1941,6 +2054,7 @@
       moreAlbums.set(Array.isArray(d.albumLinks) ? d.albumLinks : []);
       syncCreditKind();
       syncContact();
+      unitBox.sync();
     }
     function readDraft() {
       try { return JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch (e) { return null; }
@@ -2047,7 +2161,7 @@
     // ---- Submit ----
     // Field names the server uses (rules.mjs) → error line + field on this page
     const SERVER_ERR = {
-      title: ['#titleError', '#title'], desc: ['#descError', '#desc'], eventDate: ['#dateError', '#eventDate'], unit: ['#unitError', '#unit'],
+      title: ['#titleError', '#title'], desc: ['#descError', '#desc'], eventDate: ['#dateError', '#eventDate'], unit: ['#unitError', '#unitInput'],
       categories: ['#catError', '#catSet'], contentMode: ['#modeError', '#modeSet'], body: ['#bodyError', '#body'], attach: ['#attachError', '#attachDrop'],
       photo: ['#photoError', '#photoDrop'], videoLink: ['#videoError', '#videoLink'], art: ['#artError', '#artDrop'],
       audience: ['#audError', '#audSet'], consent: ['#consentError', '#consent'], albumUrl: ['#albumError', '#albumUrl'],
@@ -2317,7 +2431,7 @@
       moreVideos.set(f.videoLinks || []);
       moreAlbums.set(f.albumLinks || []);
       if (![...$('#unit').options].some((o) => o.value === sub.unit)) $('#unit').insertAdjacentHTML('beforeend', `<option>${esc(sub.unit)}</option>`);
-      $('#unit').value = sub.unit;
+      $('#unit').value = sub.unit; unitBox.sync();
       const pick = (name, v) => { const r = v && document.querySelector(`input[name=${name}][value="${CSS.escape(v)}"]`); if (r) r.checked = true; };
       pick('contentMode', f.contentMode); pick('videoPlatform', f.videoPlatform); if (sub.type === 'news') pick('photoCredit', f.creditKind === 'source' ? 'source' : 'photo'); else pick('creditKind', f.creditKind);
       pick('contactKind', f.contactKind);
