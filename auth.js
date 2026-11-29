@@ -234,6 +234,20 @@
     });
   }
 
+  // ข่าวของฉัน sits in the menu row after ติดต่อเรา (and so in the phone ☰ menu, built from that row) for accounts that
+  // send news but are not the PR team; pages without the menu row keep it in the account menu
+  const MAIN_NAV = 'header nav[aria-label="เมนูหลัก"]';
+  const myNewsInNav = (u) => !!u && !isDesk(u) && window.baseRole(u) !== 'external' && !!document.querySelector(MAIN_NAV);
+  const unreadBadge = (n) => (n ? `<span class="acct-n">${n}<span class="sr-only"> รายการใหม่</span></span>` : '');
+  function myNewsNavLink(me) {
+    const nav = document.querySelector(MAIN_NAV);
+    nav?.querySelector('a[data-my-news]')?.remove();
+    if (!nav || !myNewsInNav(me.user)) return;
+    const current = here === 'inbox.html';
+    nav.insertAdjacentHTML('beforeend', `<a href="inbox.html" data-my-news${current ? ' aria-current="page"' : ''} class="press t-quick inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 font-display text-[15px] ${current ? 'bg-royal-soft font-semibold text-royal hover:opacity-90' : 'hover-fill font-medium'}">${svg(IC.inbox)}ข่าวของฉัน${unreadBadge(me.unread)}</a>`);
+    nav.dispatchEvent(new Event('scroll'));
+  }
+
   function menuHtml(me) {
     const u = me.user;
     if (!u) {
@@ -251,7 +265,7 @@
       : u.role === 'intern' ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr-import.html', 'news', 'นำเข้าข่าวย้อนหลัง')}</div>` : '';
     return `<div class="acct-id"><span class="acct-av">${avatar(u)}</span><div style="min-width:0"><p class="acct-name">${esc(u.name || u.email)}</p>${u.name ? `<p class="acct-mail">${esc(u.email)}</p>` : ''}<span class="acct-role">${esc(roleName(u))}${aff ? ` ${esc(aff)}` : ''}</span></div></div>
       ${u.developer ? `<div class="acct-grp"><label class="acct-label" for="acctRoleSel">สลับบทบาท</label>${roleSelect(u, 'acct-roles', '').replace('<select ', '<select id="acctRoleSel" ')}</div>` : ''}
-      <div class="acct-grp">${item('inbox.html', 'inbox', 'ข่าวของฉัน', me.unread ? `<span class="acct-n">${me.unread}<span class="sr-only"> รายการใหม่</span></span>` : '')}${isDesk(u) ? item(ADD_NEWS, 'send', 'เพิ่มข่าว') : window.baseRole(u) !== 'external' ? item('submit.html', 'send', 'ส่งข่าว') : ''}</div>
+      <div class="acct-grp">${myNewsInNav(u) ? '' : item('inbox.html', 'inbox', 'ข่าวของฉัน', unreadBadge(me.unread))}${isDesk(u) ? item(ADD_NEWS, 'send', 'เพิ่มข่าว') : window.baseRole(u) !== 'external' ? item('submit.html', 'send', 'ส่งข่าว') : ''}</div>
       ${prTools}
       ${moduleTools}
       <div class="acct-grp"><p class="acct-label">บัญชีและการตั้งค่า</p>${item('login.html?profile=1', 'edit', 'แก้ไขโปรไฟล์และสังกัด')}${item('inbox.html#notify', 'bell', 'การแจ้งเตือนทางอีเมล')}${item('privacy.html#rights', 'shield', 'ข้อมูลส่วนบุคคลของฉัน')}${themeRow()}</div>
@@ -276,6 +290,7 @@
     const btn = /** @type {HTMLElement} */ (wrap.querySelector('#login'));
     const panel = /** @type {HTMLElement} */ (wrap.querySelector('#acctPanel'));
     addNewsButtons(u);
+    myNewsNavLink(me);
     // The red dot: news of the user's own work plus, for the PR team, work sent in with something new
     const fresh = u ? (me.unread || 0) + (me.prUnread || 0) : 0;
     btn.innerHTML = u ? `<span class="acct-av">${avatar(u)}</span>` : svg(IC.person, 20);
