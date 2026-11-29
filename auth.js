@@ -244,7 +244,9 @@
     const aff = affiliation(u);
     // askable: pages the user may ask for (they open on the request form)
     const modules = window.MODULE_PAGES.filter((m) => !m.soon && (me.modules?.includes(m.id) || me.askable?.includes(m.id)));
-    const moduleTools = modules.length ? `<div class="acct-grp"><p class="acct-label">งานสื่อสารองค์กร</p>${modules.map((m) => `<a class="acct-item" href="${m.href}">${svg(m.icon)}<span>${m.label}</span></a>`).join('')}</div>` : '';
+    // only the request page in the group (bare staff): name it for what they do there
+    const modLabel = modules.every((m) => m.id === 'requests') ? 'ส่งคำของานสื่อสารองค์กร' : 'งานสื่อสารองค์กร';
+    const moduleTools = modules.length ? `<div class="acct-grp"><p class="acct-label">${modLabel}</p>${modules.map((m) => `<a class="acct-item" href="${m.href}">${svg(m.icon)}<span>${m.label}</span></a>`).join('')}</div>` : '';
     const prTools = u.role === 'pr' || u.role === 'admin'
       ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr.html', 'desk', 'งานที่ส่งเข้ามา', me.prUnread ? `<span class="acct-n">${me.prUnread}<span class="sr-only"> งานใหม่</span></span>` : '')}${item('pr-news.html', 'news', 'จัดการข่าว')}${item('pr-collections.html', 'book', 'อัลบั้มข่าว')}${item('report.html', 'chart', 'รายงาน')}${u.role === 'admin' ? item('chanon.html', 'gear', 'ตั้งค่าระบบ') : ''}</div>`
       : u.role === 'coordinator' ? `<div class="acct-grp">${item('report.html', 'chart', 'รายงานของหน่วยงาน')}</div>`

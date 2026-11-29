@@ -336,7 +336,10 @@ describe('staff asking for access', () => {
     assert.equal((await mine()).access.reviewNote, 'ใช้ผ่านเลขาคณะ');
     assert.equal((await staff.call('POST', '/api/requests', body())).status, 403);
 
-    assert.equal((await staff.call('POST', '/api/request-access', { reason: 'ขออีกครั้ง' })).status, 201);
+    // the page asks without a reason
+    const again = await staff.call('POST', '/api/request-access', {});
+    assert.equal(again.status, 201);
+    assert.equal(again.body.access.reason, null);
     assert.equal((await executive.call('POST', `/api/request-access/${id}/approve`, {})).status, 403);
     assert.equal((await pr.call('POST', `/api/request-access/${id}/approve`, {})).body.access.status, 'approved');
     assert.equal((await pr.call('POST', `/api/request-access/${id}/approve`, {})).status, 409);
