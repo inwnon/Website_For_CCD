@@ -260,7 +260,7 @@
     const modules = window.MODULE_PAGES.filter((m) => !m.soon && (me.modules?.includes(m.id) || me.askable?.includes(m.id)));
     // only the request page in the group (bare staff): name it for what they do there
     const modLabel = modules.every((m) => m.id === 'requests') ? 'ส่งคำของานสื่อสารองค์กร' : 'งานสื่อสารองค์กร';
-    const moduleTools = modules.length ? `<div class="acct-grp"><p class="acct-label">${modLabel}</p>${modules.map((m) => `<a class="acct-item" href="${m.href}">${svg(m.icon)}<span>${m.label}</span></a>`).join('')}</div>` : '';
+    const moduleTools = modules.length ? `<div class="acct-grp"><p class="acct-label">${modLabel}</p>${modules.map((m) => `<a class="acct-item" href="${m.href}">${svg(m.icon)}<span>${m.label}</span>${m.id === 'requests' && me.requestsPending ? `<span class="acct-n">${me.requestsPending}<span class="sr-only"> คำขอรอพิจารณา</span></span>` : ''}</a>`).join('')}</div>` : '';
     const prTools = u.role === 'pr' || u.role === 'admin'
       ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr.html', 'desk', 'งานที่ส่งเข้ามา', me.prUnread ? `<span class="acct-n">${me.prUnread}<span class="sr-only"> งานใหม่</span></span>` : '')}${item('pr-news.html', 'news', 'จัดการข่าว')}${item('pr-collections.html', 'book', 'อัลบั้มข่าว')}${item('report.html', 'chart', 'รายงาน')}${u.role === 'admin' ? item('chanon.html', 'gear', 'ตั้งค่าระบบ') : ''}</div>`
       : u.role === 'coordinator' ? `<div class="acct-grp">${item('report.html', 'chart', 'รายงานของหน่วยงาน')}</div>`
@@ -293,8 +293,8 @@
     const panel = /** @type {HTMLElement} */ (wrap.querySelector('#acctPanel'));
     addNewsButtons(u);
     myNewsNavLink(me);
-    // The red dot: news of the user's own work plus, for the PR team, work sent in with something new
-    const fresh = u ? (me.unread || 0) + (me.prUnread || 0) : 0;
+    // The red dot: news of the user's own work plus, for the PR team, work sent in with something new and คำขอใช้บริการ waiting
+    const fresh = u ? (me.unread || 0) + (me.prUnread || 0) + (me.requestsPending || 0) : 0;
     btn.innerHTML = u ? `<span class="acct-av">${avatar(u)}</span>` : svg(IC.person, 20);
     // The count sits beside the button, not in it: inside, its digits became part of the button's visible text, which
     // then no longer matched the aria-label (axe label-content-name-mismatch). The aria-label below says it instead.

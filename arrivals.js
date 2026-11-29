@@ -5,6 +5,7 @@
 //   <div id="alertSlot"></div> in the side bar gets the on/off switch (kept in this browser)
 //   [data-arrivals-badge] gets the number of work the PR team has not read yet (the menu item งานที่ส่งเข้ามา);
 //   the red dot on the account button follows the same number
+//   [data-requests-badge] gets the number of คำขอใช้บริการ waiting for the PR team (the menu item คำขอใช้บริการ)
 //   window.onArrivals(items) is called with the new work (pr.html refreshes its list)
 // A new คำขอใช้บริการ is the most urgent: a card in the middle of the screen with a louder chime that rings again until
 // it is closed; window.onRequestArrivals(requests) is called with them (requests.html refreshes its list)
@@ -14,7 +15,18 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let on = true;
   try { on = localStorage.getItem(KEY) !== 'off'; } catch (e) {}
-  let since = null, unseen = 0, unread = 0, timer = null;
+  let since = null, unseen = 0, unread = 0, pending = 0, timer = null;
+  // The requests this browser has shown (id@time it came in): a request sent while no page was open is shown once on
+  // the next page the PR team opens, then not again on every page after it
+  const SEEN = 'deskSeenRequests';
+  const seenKey = (a) => `${a.id}@${a.at}`;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(SEEN) || '[]'); } catch (e) {}
+  if (!Array.isArray(seen)) seen = [];
+  function markSeen(list) {
+    seen = [...new Set([...list.map(seenKey), ...seen])].slice(0, 200);
+    try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {}
+  }
   const TYPE = { news: 'ข่าวพร้อมภาพ', video: 'วิดีโอ', banner: 'แบนเนอร์ / อินโฟกราฟิก' };
 
   // ---- Chime: two soft notes made in the browser (no sound file). Browsers allow sound only after the page was used
@@ -152,6 +164,11 @@
       b.hidden = !unread;
       b.setAttribute('aria-label', `งานใหม่ ${unread} งาน`);
     });
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-requests-badge]')).forEach((b) => {
+      b.textContent = String(pending);
+      b.hidden = !pending;
+      b.setAttribute('aria-label', `คำขอรอพิจารณา ${pending} คำขอ`);
+    });
     const plain = document.title.replace(/^\(\d+\) /, '');
     document.title = unseen && document.hidden ? `(${unseen}) ${plain}` : plain;
   }
@@ -169,9 +186,17 @@
     clearTimeout(timer);
     try {
       const r = await api('/pr/arrivals' + (since ? `?since=${encodeURIComponent(since)}` : ''));
-      const fresh = since ? r.items : []; // the first answer only sets the time to ask from
-      const asks = since ? r.requests || [] : [];
+      const fresh = since ? r.items : []; // the first answer only sets the time to ask from,
+      // except for the requests still waiting that this browser has not shown yet
+      const asks = since ? r.requests || [] : (r.waiting || []).filter((a) => !seen.includes(seenKey(a)));
       since = r.now;
+      if (asks.length) markSeen(asks);
+      if (r.requestsPending !== pending) {
+        pending = r.requestsPending || 0;
+        paintCount();
+        const me = await window.ME;
+        if (me && me.requestsPending !== pending) { me.requestsPending = pending; window.renderAccountButton?.(); }
+      }
       if (asks.length) {
         unseen += asks.length;
         paintCount();
