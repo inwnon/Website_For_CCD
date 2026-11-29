@@ -78,6 +78,25 @@ describe('submitting', () => {
     const gone = (await pr.call('GET', `/api/pr/arrivals?since=${encodeURIComponent(first.now)}`)).body;
     assert.ok(!gone.requests.some((x) => x.id === r.id), 'a cancelled request is not shown');
   });
+  test('a request sent while no page was open: waiting on the first answer and counted for the menus, PR team only', async () => {
+    const before = (await pr.call('GET', '/api/me')).body.requestsPending;
+    const r = await submit({ title: 'ขอช่างภาพตอนไม่มีใครเปิดหน้า' });
+    for (const who of [pr, admin]) {
+      const first = (await who.call('GET', '/api/pr/arrivals')).body;
+      assert.deepEqual(first.requests, []);
+      const hit = first.waiting.find((x) => x.id === r.id);
+      assert.ok(hit, 'the waiting request is on the first answer');
+      assert.ok(hit.at, 'with the time it came in (the page remembers what it showed)');
+      assert.equal(first.requestsPending, before + 1);
+      assert.equal((await who.call('GET', '/api/me')).body.requestsPending, before + 1);
+      const next = (await who.call('GET', `/api/pr/arrivals?since=${encodeURIComponent(first.now)}`)).body;
+      assert.deepEqual(next.waiting, [], 'only the first answer lists them');
+    }
+    for (const who of [secretary, executive, staff, student]) assert.equal((await who.call('GET', '/api/me')).body.requestsPending, undefined);
+    await secretary.call('POST', `/api/requests/${r.id}/cancel`, {});
+    assert.equal((await pr.call('GET', '/api/me')).body.requestsPending, before);
+    assert.ok(!(await pr.call('GET', '/api/pr/arrivals')).body.waiting.some((x) => x.id === r.id));
+  });
 });
 
 describe('files and asking for more', () => {

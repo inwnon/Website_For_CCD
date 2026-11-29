@@ -45,7 +45,7 @@
       </a>
       <nav class="mt-7 grid gap-1" aria-label="เมนูหลังบ้าน">
         ${role ? items.map((m) => m.sep ? '<span class="my-3 border-t border-line" aria-hidden="true"></span>' : `
-          <a href="${m.href}" class="nav-item t-quick flex h-11 items-center gap-3 rounded-2xl px-3 font-display text-[15px] font-medium" ${m.id === page ? 'aria-current="true"' : ''}>${icon(m.id)}<span class="flex-1">${m.label}</span>${m.id === 'inbox' ? '<span data-arrivals-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : ''}</a>`).join('') : ''}
+          <a href="${m.href}" class="nav-item t-quick flex h-11 items-center gap-3 rounded-2xl px-3 font-display text-[15px] font-medium" ${m.id === page ? 'aria-current="true"' : ''}>${icon(m.id)}<span class="flex-1">${m.label}</span>${m.id === 'inbox' ? '<span data-arrivals-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : m.id === 'requests' ? '<span data-requests-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : ''}</a>`).join('') : ''}
       </nav>
       <div class="mt-auto grid gap-3 pt-6">
         <div id="alertSlot"></div>

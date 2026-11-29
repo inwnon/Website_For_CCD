@@ -16,7 +16,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Router } from 'express';
-import { prUnreadCount, publicUser, requirePr } from './auth.mjs';
+import { prUnreadCount, publicUser, requestsPendingCount, requirePr } from './auth.mjs';
 import { one, query, tx } from './db.mjs';
 import { abs, publishImage, removeMedia } from './files.mjs';
 import { HttpError, offsetOf, str } from './http.mjs';
@@ -50,16 +50,19 @@ router.get('/pr/arrivals', async (req, res) => {
      order by s.id, e.at desc limit 50`, [since, now])).rows.sort((a, b) => b.at - a.at);
   // คำขอใช้บริการ that came in over the same span: the most urgent, shown in the middle of the screen
   // (again: the requester sent the more PR asked for)
-  const asks = (await query(
-    `select r.id, r.title, r.type, r.start_at, r.location, coalesce(nullif(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.name, u.email) requester,
+  // Without a span: every request still waiting (waiting, on the first answer: what came in while no page was open)
+  const asksSql = (span) => `select r.id, r.title, r.type, r.start_at, r.location, coalesce(nullif(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.name, u.email) requester,
        m.at is not null again, coalesce(m.at, r.created_at) at
      from service_requests r left join users u on u.id = r.requester_id
-     left join lateral (select max(created_at) at from service_request_messages where request_id = r.id and kind = 'reply' and created_at > $1 and created_at <= $2) m on true
-     where r.status = 'pending' and ((r.created_at > $1 and r.created_at <= $2) or m.at is not null) order by at desc limit 20`, [since, now])).rows;
+     left join lateral (select max(created_at) at from service_request_messages where request_id = r.id and kind = 'reply'${span ? ' and created_at > $1 and created_at <= $2' : ''}) m on true
+     where r.status = 'pending'${span ? ' and ((r.created_at > $1 and r.created_at <= $2) or m.at is not null)' : ''} order by at desc limit 20`;
+  const asks = (await query(asksSql(true), [since, now])).rows;
+  const waiting = Number.isNaN(asked.getTime()) ? (await query(asksSql(false))).rows : [];
+  const ask = (r) => ({ id: r.id, title: r.title, type: r.type, startAt: r.start_at, location: r.location, requester: r.requester, again: r.again, at: r.at });
   res.json({
-    now, unread: await prUnreadCount(),
+    now, unread: await prUnreadCount(), requestsPending: await requestsPendingCount(),
     items: rows.map((r) => ({ ref: r.ref, type: r.type, title: r.title, unit: r.unit, again: r.kind === 'resent', at: r.at, sender: r.sender })),
-    requests: asks.map((r) => ({ id: r.id, title: r.title, type: r.type, startAt: r.start_at, location: r.location, requester: r.requester, again: r.again })),
+    requests: asks.map(ask), waiting: waiting.map(ask),
   });
 });
 
