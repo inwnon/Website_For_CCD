@@ -119,6 +119,14 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .field:focus { border-color: rgb(var(--purple)); outline: none; }
 .field:focus-visible { outline: 3px solid rgb(var(--focus) / .35); outline-offset: 0; }
 .field[aria-invalid="true"] { border-color: rgb(var(--red)); }
+input[type="file"].field { cursor: pointer; color: rgb(var(--ink-2)); }
+input[type="file"].field::file-selector-button {
+  margin-right: 12px; padding: 6px 16px; border: 1px solid rgb(var(--purple) / .35); border-radius: 999px;
+  background: rgb(var(--purple-soft)); color: rgb(var(--purple)); font: inherit; font-weight: 600;
+  cursor: pointer; transition: transform .35s var(--spring);
+}
+input[type="file"].field:hover::file-selector-button { background: var(--grad); border-color: transparent; color: #fff; transform: translateY(-1px); box-shadow: var(--shadow-glow); }
+input[type="file"].field:active::file-selector-button { transform: scale(.95); }
 .sel {
   appearance: none; -webkit-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%235C6694' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
