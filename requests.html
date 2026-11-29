@@ -50,10 +50,6 @@
         <p class="text-[15px] leading-[1.7] text-ink2">บุคลากรของมหาวิทยาลัยขอให้ทีม PR ถ่ายภาพ ถ่ายวิดีโอ หรือเขียนข่าวผ่านหน้านี้ได้ เมื่อทีม PR อนุมัติสิทธิ์แล้ว</p>
         <div id="askState" class="grid gap-1 rounded-2xl bg-surface2 px-4 py-3 text-[15px] leading-[1.7]" role="status" hidden></div>
         <form id="askForm" class="grid gap-4" novalidate hidden>
-          <label class="grid gap-1.5">
-            <span class="font-display text-[15px] font-semibold">เหตุผลหรือหน่วยงาน <span class="font-normal text-ink2">(ไม่บังคับ)</span></span>
-            <textarea id="fReason" rows="3" maxlength="500" class="field rounded-2xl px-4 py-3 text-[15px] leading-[1.7]"></textarea>
-          </label>
           <p id="askErr" class="text-[14px] font-medium text-brand" role="alert" hidden></p>
           <button id="askGo" type="submit" class="bg-grad press t-spring h-12 justify-self-start rounded-2xl px-6 font-display text-[16px] font-semibold text-white shadow-glow hover:-translate-y-0.5 disabled:opacity-60 max-sm:w-full">ส่งคำขอสิทธิ์</button>
         </form>
@@ -541,7 +537,7 @@
         btn.disabled = true;
         $('#askErr').hidden = true;
         try {
-          const r = await api('/request-access', { method: 'POST', body: { reason: $('#fReason').value } });
+          const r = await api('/request-access', { method: 'POST', body: {} });
           paintAsk(r.access, false);
           toast('ส่งคำขอสิทธิ์แล้ว ทีม PR จะพิจารณาและแจ้งผลให้ทราบ');
         } catch (err) {
