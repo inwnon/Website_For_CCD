@@ -103,30 +103,26 @@
     else if (desk && role !== 'pr' && role !== 'admin') location.href = 'index.html';
     else location.reload();
   };
-  async function switchRole(role, buttons) {
-    buttons.forEach((b) => { b.disabled = true; });
-    try { await api('/me/role', { method: 'POST', body: { role } }); afterSwitch(role); } catch (err) { buttons.forEach((b) => { b.disabled = false; }); alert(err.message); }
+  /** @param {string} role @param {HTMLSelectElement} sel */
+  async function switchRole(role, sel) {
+    sel.disabled = true;
+    try { await api('/me/role', { method: 'POST', body: { role } }); afterSwitch(role); } catch (err) { sel.disabled = false; sel.value = sel.dataset.current; alert(err.message); }
   }
-  // Two rows: the team roles (PR, ผู้พัฒนาระบบ) on top, the three "view as" roles below
-  /** @param {HTMLElement} box */
-  const switchRows = (box) => {
-    box.style.gridTemplateColumns = 'repeat(6, minmax(0, 1fr))';
-    [...box.children].forEach((b, i) => { /** @type {HTMLElement} */ (b).style.gridColumn = i < 2 ? 'span 3' : 'span 2'; });
+  // The role dropdown: a native <select> (keyboard, screen readers and phone pickers for free)
+  const roleSelect = (u, wrapCls, selCls) => `<div class="${wrapCls}"><select data-switch-role aria-label="สลับบทบาท" data-current="${u.role}" class="${selCls}">${SWITCH.map(([k, l]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select><svg class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>`;
+  /** @param {Event} e */
+  const onRoleChange = (e) => {
+    const sel = /** @type {HTMLSelectElement} */ (e.target);
+    if (sel.matches('[data-switch-role]') && sel.value !== sel.dataset.current) switchRole(sel.value, sel);
   };
-  // The switch buttons in a back-office side bar (#roleSwitch); shown for developer accounts only
+  // The role dropdown in a back-office side bar (#roleSwitch); shown for developer accounts only
   /** @param {HTMLElement} box */
   window.mountRoleSwitch = (box, u) => {
     if (!box || !u?.developer) return;
     box.hidden = false;
-    box.innerHTML = SWITCH.map(([k, l]) => {
-      const on = u.role === k;
-      return `<button type="button" data-switch-role="${k}" aria-pressed="${on}" class="press t-quick min-h-10 rounded-xl px-2 py-1.5 font-display text-[12px] leading-tight ${on ? 'bg-shell font-semibold text-purple shadow-raised' : 'font-medium text-ink2 hover:text-ink'}">${l}</button>`;
-    }).join('');
-    switchRows(box);
-    box.addEventListener('click', (e) => {
-      const b = /** @type {HTMLButtonElement} */ ((/** @type {Element} */ (e.target)).closest('[data-switch-role]'));
-      if (b && b.getAttribute('aria-pressed') !== 'true' && !b.disabled) switchRole(b.dataset.switchRole, [...box.querySelectorAll('button')]);
-    });
+    box.className = 'relative';
+    box.innerHTML = roleSelect(u, 'relative', 'press t-quick min-h-11 w-full cursor-pointer appearance-none rounded-2xl border border-line bg-surface2 py-2 pl-3 pr-9 font-display text-[13px] font-semibold text-ink hover:border-purple');
+    box.addEventListener('change', onRoleChange);
   };
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -184,15 +180,12 @@
     .acct-seg button:hover { color: rgb(var(--ink)); }
     .acct-seg button:active { transform: scale(.94); }
     .acct-seg button[aria-pressed="true"] { background: rgb(var(--shell)); color: rgb(var(--ink)); box-shadow: var(--shadow-raised); }
-    .acct-roles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 2px 4px 6px; padding: 4px; border-radius: 16px; background: rgb(var(--surface-2)); border: 1px solid rgb(var(--line)); }
-    .acct-roles button { min-height: 44px; padding: 6px 8px; border-radius: 12px; font: 500 13px/1.35 Kanit, "Noto Sans Thai", sans-serif; color: rgb(var(--ink-2)); transition: transform .35s var(--spring); }
-    .acct-roles button { grid-column: span 2; }
-    .acct-roles button:nth-child(-n+2) { grid-column: span 3; }
-    .acct-roles button:hover { color: rgb(var(--ink)); }
-    .acct-roles button:active { transform: scale(.96); }
-    .acct-roles button:focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; }
-    .acct-roles button[aria-pressed="true"] { background: rgb(var(--shell)); color: rgb(var(--purple)); font-weight: 600; box-shadow: var(--shadow-raised); }
-    .acct-roles button:disabled { opacity: .6; }
+    .acct-roles { position: relative; margin: 2px 4px 6px; color: rgb(var(--ink-2)); }
+    .acct-roles select { width: 100%; min-height: 44px; padding: 8px 36px 8px 14px; appearance: none; cursor: pointer; border-radius: 14px; background: rgb(var(--surface-2)); border: 1px solid rgb(var(--line)); color: rgb(var(--ink)); font: 600 14px/1.5 Kanit, "Noto Sans Thai", sans-serif; transition: transform .35s var(--spring); }
+    .acct-roles select:hover { border-color: rgb(var(--purple)); }
+    .acct-roles select:active { transform: scale(.98); }
+    .acct-roles select:focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; }
+    .acct-roles select:disabled { opacity: .6; }
     .acct-intro { padding: 18px 16px 4px; }
     .acct-intro p + p { font-size: 14px; line-height: 1.6; color: rgb(var(--ink-2)); margin-top: 4px; }
     .acct-cta { margin: 12px 16px 14px; display: flex; height: 46px; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; background: var(--grad); color: #fff; font: 600 15px Kanit, sans-serif; box-shadow: var(--shadow-glow); transition: transform .45s var(--spring); }
@@ -200,7 +193,7 @@
     .acct-cta:active { transform: scale(.97); }
     .nav-drawer .acct-theme { padding: 6px 16px 10px; font-size: 16px; }
     @media (max-width: 767px) { body:has(#navBtn) .acct-panel .acct-theme, body:has(#navBtn) .acct-panel .acct-public { display: none; } }
-    @media (prefers-reduced-motion: reduce) { .acct-panel, .acct-panel.open, .acct-btn, .acct-cta, .acct-item, .acct-seg button, .acct-roles button { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .acct-panel, .acct-panel.open, .acct-btn, .acct-cta, .acct-item, .acct-seg button, .acct-roles select { transition: none; } }
   `;
 
   // Theme: light | dark | system (no saved choice). The header switch and this menu stay in step.
@@ -257,7 +250,7 @@
       : u.role === 'coordinator' ? `<div class="acct-grp">${item('report.html', 'chart', 'รายงานของหน่วยงาน')}</div>`
       : u.role === 'intern' ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr-import.html', 'news', 'นำเข้าข่าวย้อนหลัง')}</div>` : '';
     return `<div class="acct-id"><span class="acct-av">${avatar(u)}</span><div style="min-width:0"><p class="acct-name">${esc(u.name || u.email)}</p>${u.name ? `<p class="acct-mail">${esc(u.email)}</p>` : ''}<span class="acct-role">${esc(roleName(u))}${aff ? ` ${esc(aff)}` : ''}</span></div></div>
-      ${u.developer ? `<div class="acct-grp"><p class="acct-label" id="acctRoleLabel">สลับบทบาท</p><div class="acct-roles" role="group" aria-labelledby="acctRoleLabel">${SWITCH.map(([k, l]) => `<button type="button" data-switch-role="${k}" aria-pressed="${u.role === k}">${l}</button>`).join('')}</div></div>` : ''}
+      ${u.developer ? `<div class="acct-grp"><label class="acct-label" for="acctRoleSel">สลับบทบาท</label>${roleSelect(u, 'acct-roles', '').replace('<select ', '<select id="acctRoleSel" ')}</div>` : ''}
       <div class="acct-grp">${item('inbox.html', 'inbox', 'ข่าวของฉัน', me.unread ? `<span class="acct-n">${me.unread}<span class="sr-only"> รายการใหม่</span></span>` : '')}${isDesk(u) ? item(ADD_NEWS, 'send', 'เพิ่มข่าว') : window.baseRole(u) !== 'external' ? item('submit.html', 'send', 'ส่งข่าว') : ''}</div>
       ${prTools}
       ${moduleTools}
@@ -295,7 +288,7 @@
     if (wired) return;
     wired = true;
 
-    const focusables = () => [.../** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('a, button'))];
+    const focusables = () => [.../** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('a, button, select'))];
     const isOpen = () => panel.classList.contains('open');
     const open = (focusFirst) => { panel.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); if (focusFirst) focusables()[0]?.focus(); };
     const close = (back) => { if (!isOpen()) return; panel.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); };
@@ -305,20 +298,16 @@
     wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(/** @type {Node} */ (e.relatedTarget))) close(); });
     wrap.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && isOpen()) { e.stopPropagation(); close(true); return; }
-      if (!panel.contains(/** @type {Node} */ (e.target)) || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      if (!panel.contains(/** @type {Node} */ (e.target)) || /** @type {Element} */ (e.target).matches('select') || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
       e.preventDefault();
       const l = focusables();
       const i = l.indexOf(/** @type {HTMLElement} */ (document.activeElement));
       l[e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus();
     });
+    panel.addEventListener('change', onRoleChange);
     panel.addEventListener('click', async (e) => {
       const t = /** @type {HTMLElement} */ ((/** @type {Element} */ (e.target)).closest('[data-theme]'));
       if (t) { setTheme(t.dataset.theme); return; }
-      const sw = /** @type {HTMLElement} */ ((/** @type {Element} */ (e.target)).closest('[data-switch-role]'));
-      if (sw) {
-        if (sw.getAttribute('aria-pressed') !== 'true') switchRole(sw.dataset.switchRole, [...panel.querySelectorAll('[data-switch-role]')]);
-        return;
-      }
       if ((/** @type {Element} */ (e.target)).closest('[data-signout]')) {
         await api('/auth/logout', { method: 'POST' }).catch(() => {});
         location.href = 'index.html';
