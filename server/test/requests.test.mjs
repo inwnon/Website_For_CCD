@@ -341,9 +341,12 @@ describe('staff asking for access', () => {
     assert.equal((await staff.call('POST', '/api/requests', body())).status, 403);
     // audit_log keeps the rows of earlier runs for the same account: count only this run's
     const { started } = await one('select now() started');
+    const waiting = async () => (await pr.call('GET', '/api/me')).body.requestsPending;
+    const before = await waiting();
     const asked = await staff.call('POST', '/api/request-access', { reason: 'ขอช่างภาพงานคณะ' });
     assert.equal(asked.status, 201, JSON.stringify(asked.body));
     const id = asked.body.access.id;
+    assert.equal(await waiting(), before + 1, 'the ask counts in the PR team\'s red dot and menu คำขอใช้บริการ');
     assert.equal((await staff.call('POST', '/api/request-access', {})).status, 409);
     assert.equal((await notes(pr, String(id)))[0].kind, 'access.new');
     assert.equal((await one(`select count(*)::int n from audit_log where action = 'access.ask' and target = $1 and at >= $2`, [STAFF, started])).n, 1);
@@ -352,6 +355,7 @@ describe('staff asking for access', () => {
 
     assert.equal((await pr.call('POST', `/api/request-access/${id}/reject`, { note: ' ' })).status, 400);
     assert.equal((await pr.call('POST', `/api/request-access/${id}/reject`, { note: 'ใช้ผ่านเลขาคณะ' })).body.access.status, 'rejected');
+    assert.equal(await waiting(), before, 'decided: no longer counted');
     assert.equal((await mine()).access.reviewNote, 'ใช้ผ่านเลขาคณะ');
     assert.equal((await staff.call('POST', '/api/requests', body())).status, 403);
 
