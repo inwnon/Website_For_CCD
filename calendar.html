@@ -183,9 +183,12 @@
     const longDay = (iso) => fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, midDay(iso));
     const shortDay = (iso) => fmt({ day: 'numeric', month: 'short', year: 'numeric' }, midDay(iso));
     const dayNum = (iso) => Number(iso.slice(8));
-    // ทั้งวัน = office hours 08:30–16:30, as the form's quick button sets it
-    const allDay = (e) => clock(e.startAt) === '08:30' && clock(e.endAt) === '16:30';
-    const span = (e) => (allDay(e) ? 'ทั้งวัน (08:30–16:30 น.)' : `${clock(e.startAt)}–${clock(e.endAt)} น.`);
+    // An event ending at midnight ends on the day before, as the server's date ranges and the home page
+    const lastDay = (e) => isoDay(Date.parse(e.endAt) - 1);
+    // ทั้งวัน = office hours 08:30–16:30 (the form's quick button), or midnight to midnight (older or imported events)
+    const workDay = (e) => clock(e.startAt) === '08:30' && clock(e.endAt) === '16:30';
+    const allDay = (e) => workDay(e) || (clock(e.startAt) === '00:00' && clock(e.endAt) === '00:00');
+    const span = (e) => (workDay(e) ? 'ทั้งวัน (08:30–16:30 น.)' : allDay(e) ? 'ทั้งวัน' : `${clock(e.startAt)}–${clock(e.endAt)} น.`);
 
     function range() {
       if (state.view === 'month') {
@@ -198,7 +201,7 @@
       const from = addDays(state.cursor, -weekday(state.cursor));
       return { from, to: addDays(from, 6) };
     }
-    const eventsOn = (iso) => state.events.filter((e) => isoDay(e.startAt) <= iso && iso <= isoDay(e.endAt));
+    const eventsOn = (iso) => state.events.filter((e) => isoDay(e.startAt) <= iso && iso <= lastDay(e));
 
     // ---- Loading ----
     async function load() {
@@ -299,7 +302,7 @@
       const box = $('#detail'), e = state.picked;
       box.classList.toggle('max-xl:hidden', !e);
       if (!e) { box.replaceChildren(el('p', { class: 'text-[15px] text-ink2' }, 'เลือกกิจกรรมเพื่อดูรายละเอียด')); return; }
-      const when = isoDay(e.startAt) === isoDay(e.endAt) ? shortDay(isoDay(e.startAt)) : `${shortDay(isoDay(e.startAt))} – ${shortDay(isoDay(e.endAt))}`;
+      const when = isoDay(e.startAt) === lastDay(e) ? shortDay(isoDay(e.startAt)) : `${shortDay(isoDay(e.startAt))} – ${shortDay(lastDay(e))}`;
       const off = e.status === 'cancelled';
       box.replaceChildren(el('div', { class: 'grid gap-3.5' },
         el('div', {},
