@@ -38,6 +38,10 @@
     .cal-today { background: rgb(var(--red)); color: #fff; }
     .dark .cal-today { color: rgb(var(--bg)); }
     .cal-card { display: grid; gap: 4px; width: 100%; text-align: left; }
+    /* Quick create: the + beside a day number shows on hover or keyboard focus; always on touch screens */
+    .cal-add { opacity: 0; }
+    .cal-cell:hover .cal-add, .cal-add:focus-visible { opacity: 1; }
+    @media (hover: none) { .cal-add { opacity: 1; } }
     .seg[aria-pressed="true"] { background: rgb(var(--shell)); color: rgb(var(--ink)); box-shadow: var(--shadow-raised); }
     @media (prefers-reduced-motion: reduce) { .cal-chip:active { transform: none; } }
   </style>
@@ -156,7 +160,7 @@
     const WEEK = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
     const MAX_CHIPS = 3;
     const small = matchMedia('(max-width: 639px)');
-    const state = { view: small.matches ? 'day' : 'month', cursor: isoDay(), events: [], picked: null, showNote: false, own: false, loading: 0 };
+    const state = { view: small.matches ? 'day' : 'month', cursor: isoDay(), events: [], picked: null, showNote: false, own: false, canCreate: false, loading: 0 };
 
     // Everything from the server goes in as text nodes, never as HTML
     function el(tag, props = {}, ...kids) {
@@ -229,6 +233,9 @@
       const today = iso === isoDay();
       return el('button', { type: 'button', class: `press t-quick grid h-8 w-8 place-items-center rounded-full text-[13px] font-semibold ${today ? 'cal-today' : faint ? 'hover-fill text-ink2' : 'hover-fill'}`, 'aria-label': `${longDay(iso)} เปิดมุมมองวัน`, ...(today ? { 'aria-current': 'date' } : {}), onclick: () => openDay(iso) }, String(dayNum(iso)));
     };
+    const plus = () => $('#newEvent svg').cloneNode(true);
+    // Narrow month cells on phones have no room for it: tapping the day opens the day view, which has its own button
+    const addBtn = (iso, extra = '') => (state.canCreate ? el('button', { type: 'button', class: `cal-add hover-fill press t-quick grid h-8 w-8 place-items-center rounded-full text-ink2 hover:text-ink ${extra}`, 'aria-label': `สร้างกิจกรรม${longDay(iso)}`, title: 'สร้างกิจกรรมวันนี้', onclick: () => openForm(null, iso) }, plus()) : null);
     function monthView() {
       const { from, to } = range();
       const month = state.cursor.slice(0, 7);
@@ -236,8 +243,8 @@
       for (let d = from; d <= to; d = addDays(d, 1)) {
         const list = eventsOn(d);
         const out = d.slice(0, 7) !== month;
-        cells.push(el('li', { class: `grid min-h-[112px] content-start gap-1 border-b border-r border-line p-1.5 ${out ? 'bg-surface2' : ''}` },
-          dayBtn(d, out), list.slice(0, MAX_CHIPS).map((e) => chip(e)),
+        cells.push(el('li', { class: `cal-cell grid min-h-[112px] content-start gap-1 border-b border-r border-line p-1.5 ${out ? 'bg-surface2' : ''}` },
+          el('div', { class: 'flex items-center justify-between' }, dayBtn(d, out), addBtn(d, 'max-sm:hidden')), list.slice(0, MAX_CHIPS).map((e) => chip(e)),
           list.length > MAX_CHIPS ? el('button', { type: 'button', class: 'press t-quick rounded-lg px-2 text-left text-[12px] font-medium leading-[1.6] text-ink2 hover:text-ink', onclick: () => openDay(d) }, `อีก ${list.length - MAX_CHIPS} รายการ`) : null));
       }
       return el('div', {},
@@ -249,8 +256,8 @@
       const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
       return el('ol', { class: 'grid md:grid-cols-7' }, days.map((d) => {
         const list = eventsOn(d);
-        return el('li', { class: 'grid min-h-[72px] content-start gap-1.5 border-b border-line p-2 md:min-h-[320px] md:border-r' },
-          el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'font-display text-[13px] font-medium text-ink2', 'aria-hidden': 'true' }, WEEK[weekday(d)]), dayBtn(d)),
+        return el('li', { class: 'cal-cell grid min-h-[72px] content-start gap-1.5 border-b border-line p-2 md:min-h-[320px] md:border-r' },
+          el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'font-display text-[13px] font-medium text-ink2', 'aria-hidden': 'true' }, WEEK[weekday(d)]), dayBtn(d), addBtn(d, 'ml-auto')),
           list.map((e) => chip(e, true)));
       }));
     }
@@ -273,7 +280,8 @@
       return el('div', { class: 'grid gap-3 p-3 sm:p-4' },
         el('ol', { class: 'grid grid-cols-7 gap-1', 'aria-label': 'เลือกวันในสัปดาห์นี้' }, strip),
         list.length ? el('ul', { class: 'grid gap-2' }, list.map(card))
-          : el('p', { class: 'rounded-2xl bg-surface2 p-5 text-center text-[15px] text-ink2' }, 'ไม่มีงานในวันนี้'));
+          : el('p', { class: 'rounded-2xl bg-surface2 p-5 text-center text-[15px] text-ink2' }, 'ไม่มีงานในวันนี้'),
+        state.canCreate ? el('button', { type: 'button', class: 'hover-fill press t-quick inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong font-display text-[15px] font-medium', onclick: () => openForm(null, state.cursor) }, plus(), `สร้างกิจกรรม ${shortDay(state.cursor)}`) : null);
     }
 
     // ---- One event ----
@@ -317,7 +325,7 @@
     }
     // In the month view the cursor sits on the 1st after paging: a new event in this month starts today
     const newDay = () => (state.view === 'month' && state.cursor.slice(0, 7) === isoDay().slice(0, 7) ? isoDay() : state.cursor);
-    const openForm = (event) => EventForm.open({ event, day: newDay(), showNote: state.showNote, notify: toast, onSaved: show });
+    const openForm = (event, day = newDay()) => EventForm.open({ event, day, showNote: state.showNote, notify: toast, onSaved: show });
     async function openEvent(id) {
       try {
         const { event } = await api(`/calendar/events/${encodeURIComponent(id)}`);
@@ -381,7 +389,8 @@
       state.showNote = user.role === 'pr' || user.role === 'admin';
       state.own = !state.showNote && user.role !== 'secretary' && user.role !== 'executive';
       if (state.own) $('#pageTitle').textContent = 'งานของฉัน';
-      $('#newEvent').hidden = !state.showNote && user.role !== 'secretary';
+      state.canCreate = state.showNote || user.role === 'secretary';
+      $('#newEvent').hidden = !state.canCreate;
       $('#app').hidden = false;
 
       document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; load(); }));
