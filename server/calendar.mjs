@@ -1,5 +1,6 @@
 // ปฏิทินงาน (SPEC.md Phase 1, rights in access.mjs): events on calendar.html and index.html, the people assigned to them, and the public feed.
 // - GET  /api/calendar/public?from=&to=        public events: title, startAt, endAt, location and nothing else (index.html)
+// - GET  /api/calendar/span                    { first, last }: the first and last Bangkok day of the events the viewer sees (index.html arrows)
 // - GET  /api/calendar/events?from=&to=        the events the user may see; dates are YYYY-MM-DD, Bangkok days, both included
 // - GET  /api/calendar/events/:id
 // - POST /api/calendar/events                  { title, type, location, startAt, endAt, visibility, description, internalNote, assignees: [{ userId, duty }] }
@@ -40,6 +41,8 @@ const assignable = (u) => ['all', 'edit', 'own'].includes(rightOf(u, 'calendar')
 const writer = requireModule('calendar', 'all', 'edit', 'create');
 const upload = multer({ dest: join(UPLOAD_DIR, 'tmp'), limits: { fileSize: MAX_BANNER, files: 1, fields: 0 }, defParamCharset: 'utf8' }).single('file');
 const uploads = limit('event-banners', { max: 60, windowMs: 10 * 60 * 1000 });
+// The open routes: per account when signed in, else per address. Generous, as a campus shares a few addresses.
+const feed = limit('calendar-public', { max: 600, windowMs: 10 * 60 * 1000 });
 
 export const router = Router();
 
@@ -166,7 +169,19 @@ function receive(req, res, next) {
   });
 }
 
-router.get('/calendar/public', async (req, res) => {
+// Dates only: public scheduled events for anyone, and for people with the calendar module the scheduled events their
+// right shows (a student: those they are on). An event ending at midnight ends on the day before, as in range().
+router.get('/calendar/span', feed, async (req, res) => {
+  const right = rightOf(req.user, 'calendar');
+  const r = await one(`select to_char(min(e.start_at) at time zone 'Asia/Bangkok', 'YYYY-MM-DD') "first",
+      to_char(max(e.end_at - interval '1 millisecond') at time zone 'Asia/Bangkok', 'YYYY-MM-DD') "last"
+    from events e where e.status = 'scheduled' and (e.visibility = 'public' or ($1::boolean
+      and ($2::uuid is null or exists (select 1 from event_assignments a where a.event_id = e.id and a.user_id = $2))))`,
+  [!!right, right === 'own' ? req.user.id : null]);
+  res.json({ first: r.first, last: r.last });
+});
+
+router.get('/calendar/public', feed, async (req, res) => {
   const { from, to } = range(req.query);
   const rows = (await query(`select id, title, start_at, end_at, location from events
     where visibility = 'public' and status = 'scheduled' and start_at < $2 and end_at > $1 order by start_at limit 500`, [from, to])).rows;
