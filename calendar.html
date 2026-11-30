@@ -314,9 +314,10 @@
             el('span', { class: 'min-w-0 leading-[1.5]' }, el('span', { class: 'block font-medium' }, a.name || 'ไม่ระบุชื่อ'), el('span', { class: 'block text-[13px] text-ink2' }, a.duty)))))
             : el('p', { class: 'text-[14px] text-ink2' }, 'ยังไม่ได้มอบหมาย')),
         e.internalNote ? el('p', { class: 'rounded-xl bg-surface2 px-3 py-2.5 text-[13px]' }, el('strong', { class: 'font-semibold' }, 'โน้ตภายใน '), '(เห็นเฉพาะทีม PR)', el('br'), e.internalNote) : null,
-        e.canEdit && !off ? el('div', { class: 'grid gap-2' },
-          el('button', { type: 'button', class: 'press t-spring h-9 rounded-xl bg-brand font-display text-[14px] font-semibold text-white dark:text-bg hover:-translate-y-0.5', onclick: () => openForm(e) }, 'แก้ไขกิจกรรม'),
-          el('button', { type: 'button', class: 'press t-quick h-9 rounded-xl font-display text-[14px] font-medium text-brand hover:-translate-y-0.5', onclick: () => EventForm.cancel({ event: e, notify: toast, onDone: show }) }, 'ยกเลิกกิจกรรม')) : null));
+        state.canCreate ? el('div', { class: 'grid gap-2' },
+          e.canEdit && !off ? el('button', { type: 'button', class: 'press t-spring h-9 rounded-xl bg-brand font-display text-[14px] font-semibold text-white dark:text-bg hover:-translate-y-0.5', onclick: () => openForm(e) }, 'แก้ไขกิจกรรม') : null,
+          el('button', { type: 'button', class: 'hover-fill press t-quick h-9 rounded-xl border border-line font-display text-[14px] font-medium hover:-translate-y-0.5', onclick: () => EventForm.open({ copy: e, showNote: state.showNote, notify: toast, onSaved: show }) }, 'ทำสำเนากิจกรรม'),
+          e.canEdit && !off ? el('button', { type: 'button', class: 'press t-quick h-9 rounded-xl font-display text-[14px] font-medium text-brand hover:-translate-y-0.5', onclick: () => EventForm.cancel({ event: e, notify: toast, onDone: show }) }, 'ยกเลิกกิจกรรม') : null) : null));
     }
     async function show(event) {
       state.cursor = isoDay(event.startAt);
