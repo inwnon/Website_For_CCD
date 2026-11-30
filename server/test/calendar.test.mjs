@@ -71,17 +71,44 @@ describe('creating and changing events', () => {
     assert.ok(people.includes(ids.student) && people.includes(ids.pr));
     assert.ok(!people.includes(ids.staff) && !people.includes(ids.external));
   });
-  test('editing tells only the people just added; those taken off are gone', async () => {
+  test('editing the title tells only the people just added; those taken off are told', async () => {
     const e = await create({ assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
-    const r = await pr.call('PUT', `/api/calendar/events/${e.id}`, event({ title: 'แก้ไขแล้ว', assignees: [{ userId: ids.student, duty: 'พิธีกร' }, { userId: ids.pr, duty: 'หัวหน้างาน' }] }));
+    const same = { startAt: e.startAt, endAt: e.endAt };
+    const r = await pr.call('PUT', `/api/calendar/events/${e.id}`, event({ ...same, title: 'แก้ไขแล้ว', assignees: [{ userId: ids.student, duty: 'พิธีกร' }, { userId: ids.pr, duty: 'หัวหน้างาน' }] }));
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.event.title, 'แก้ไขแล้ว');
     assert.equal((await notes(student, e.id)).length, 1, 'already assigned: not told again');
     assert.equal((await notes(pr, e.id)).length, 1);
-    const gone = await pr.call('PUT', `/api/calendar/events/${e.id}`, event({ assignees: [{ userId: ids.pr, duty: 'หัวหน้างาน' }] }));
+    const gone = await pr.call('PUT', `/api/calendar/events/${e.id}`, event({ ...same, assignees: [{ userId: ids.pr, duty: 'หัวหน้างาน' }] }));
     assert.deepEqual(gone.body.event.assignees.map((a) => a.id), [ids.pr]);
     assert.equal((await student.call('GET', `/api/calendar/events/${e.id}`)).status, 403);
+    assert.deepEqual((await notes(student, e.id)).map((n) => n.kind), ['event.removed', 'event.assigned']);
+    assert.equal((await notes(pr, e.id)).length, 1, 'still on it, nothing moved: not told');
+    const mail = await one(`select to_email, body from email_outbox where kind = 'event.removed' and ref = $1`, [e.id]);
+    assert.equal(mail.to_email, (await one('select email from users where id = $1', [ids.student])).email);
+    assert.match(mail.body, /พิธีกร/, 'names the duty they no longer have');
+    assert.ok(!mail.body.includes(`?id=${e.id}`), 'no link to an event they may no longer open');
     assert.equal((await one(`select count(*)::int n from audit_log where action = 'event.update' and target = $1`, [e.id])).n, 2);
+  });
+  test('moving an event or changing its place tells the people still on it, with the old details', async () => {
+    const e = await create({ assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
+    const kinds = async (who) => (await notes(who, e.id)).map((n) => n.kind);
+    const changed = async () => (await kinds(student)).filter((k) => k === 'event.changed').length;
+    const put = async (body) => assert.equal((await pr.call('PUT', `/api/calendar/events/${e.id}`, body)).status, 200);
+    const moved = event({ startAt: later(24 * 6), endAt: later(24 * 6 + 2), assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }, { userId: ids.pr, duty: 'หัวหน้างาน' }] });
+    await put(moved);
+    assert.deepEqual(await kinds(student), ['event.changed', 'event.assigned']);
+    assert.deepEqual(await kinds(pr), ['event.assigned'], 'just added: one notice, not two');
+    const mail = await one(`select body from email_outbox where kind = 'event.changed' and ref = $1`, [e.id]);
+    assert.match(mail.body, /เดิม/);
+    assert.match(mail.body, /ช่างภาพ/);
+    await put({ ...moved, location: 'ห้องประชุมใหม่' });
+    assert.equal(await changed(), 2, 'place');
+    await put({ ...moved, location: 'ห้องประชุมใหม่', endAt: later(24 * 6 + 3) });
+    assert.equal(await changed(), 3, 'end time');
+    assert.equal((await kinds(pr)).filter((k) => k === 'event.changed').length, 2);
+    await put({ ...moved, location: 'ห้องประชุมใหม่', endAt: (await pr.call('GET', `/api/calendar/events/${e.id}`)).body.event.endAt, description: 'แก้รายละเอียด' });
+    assert.equal(await changed(), 3, 'other fields: no notice');
   });
   test('cancelling keeps the row, tells the people assigned, and it cannot be edited', async () => {
     const e = await create({ assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });

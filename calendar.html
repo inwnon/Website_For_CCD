@@ -381,7 +381,7 @@
       if (n.kind.startsWith('access.')) { location.href = 'requests.html'; return; }
       if (n.kind === 'feedback.new') { location.href = 'pr.html?feedback=1'; return; }
       loadNotes(false);
-      if (n.refId) openEvent(n.refId);
+      if (n.refId && n.kind !== 'event.removed') openEvent(n.refId);
     }
 
     // ---- iCal feeds: the private link is shown once, right after it is made ----

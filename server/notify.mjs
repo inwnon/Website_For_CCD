@@ -30,7 +30,7 @@ const transport = SMTP ? nodemailer.createTransport({
 export const PREFS = {
   status: 'เมื่องานที่ส่งเปลี่ยนสถานะ (ขอแก้ไข เผยแพร่)',
   message: 'เมื่อทีม PR ส่งข้อความถึงคุณ',
-  assign: 'เมื่อได้รับมอบหมายงานในปฏิทิน งานถูกยกเลิก และเตือนก่อนวันงาน 1 วัน',
+  assign: 'เมื่อได้รับมอบหมายงานในปฏิทิน งานเปลี่ยนวัน เวลา หรือสถานที่ ถูกเอาออกจากงาน งานถูกยกเลิก และเตือนก่อนวันงาน 1 วัน',
   prNew: 'ทีม PR: เมื่อมีงานใหม่ งานที่แก้ไขแล้ว หรือข้อความจากผู้ส่ง',
   prDaily: 'ทีม PR: สรุปงานค้างตรวจและเล่มที่รออนุมัติทุกเช้า 08:00 น.',
 };
@@ -120,11 +120,14 @@ export async function toPrTeam(db, kind, s, user, quote) {
 
 // ---- Calendar (called from calendar.mjs inside its transactions): an in-app notice, and an email unless turned off ----
 const WHEN = new Intl.DateTimeFormat('th-TH', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
-async function tell(db, u, kind, e, text, title, duty) {
+const whereWhen = (e) => [`${WHEN.format(e.start_at)} น.`, ...(e.location ? [`สถานที่ ${e.location}`] : [])];
+async function tell(db, u, kind, e, text, title, duty, more = []) {
   await db.query('insert into notifications (user_id, kind, ref_id, text) values ($1, $2, $3, $4)', [u.id, kind, e.id, text]);
   if (!wants(u.notify, 'assign')) return;
-  const lines = [e.title, `${WHEN.format(e.start_at)} น.`, ...(e.location ? [`สถานที่ ${e.location}`] : []), ...(duty ? [`หน้าที่ของคุณ ${duty}`] : [])];
-  await enqueue(db, { kind, ref: e.id, to: u.email, subject: text, title, lines, button: { label: 'เปิดปฏิทินงาน', href: link(`calendar.html?id=${e.id}`) } });
+  const lines = [e.title, ...whereWhen(e), ...(duty ? [`หน้าที่ของคุณ ${duty}`] : []), ...more];
+  // Someone taken off may no longer open the event, so their button opens the calendar itself
+  const href = link(kind === 'event.removed' ? 'calendar.html' : `calendar.html?id=${e.id}`);
+  await enqueue(db, { kind, ref: e.id, to: u.email, subject: text, title, lines, button: { label: 'เปิดปฏิทินงาน', href } });
 }
 export async function eventAssigned(db, e, userIds) {
   if (!userIds.length) return;
@@ -135,6 +138,18 @@ export async function eventAssigned(db, e, userIds) {
 export async function eventCancelled(db, e) {
   const rows = (await db.query('select u.id, u.email, u.notify from event_assignments a join users u on u.id = a.user_id where a.event_id = $1', [e.id])).rows;
   for (const u of rows) await tell(db, u, 'event.cancelled', e, `ยกเลิกงาน: ${e.title}`, 'งานที่คุณได้รับมอบหมายถูกยกเลิก');
+}
+// The day, time or place changed: people still on the event, with what it was before (was = the row before the edit)
+export async function eventChanged(db, e, was, userIds) {
+  if (!userIds.length) return;
+  const rows = (await db.query(`select u.id, u.email, u.notify, a.duty from event_assignments a join users u on u.id = a.user_id
+    where a.event_id = $1 and a.user_id = any($2)`, [e.id, userIds])).rows;
+  const before = [`เดิม ${whereWhen(was).join(' · ')}`];
+  for (const u of rows) await tell(db, u, 'event.changed', e, `งานเปลี่ยนวัน เวลา หรือสถานที่: ${e.title}`, 'งานที่คุณได้รับมอบหมายมีการเปลี่ยนแปลง', u.duty, before);
+}
+// people = [{ id, email, notify, duty }] read before their assignment was deleted
+export async function eventRemoved(db, e, people) {
+  for (const u of people) await tell(db, u, 'event.removed', e, `คุณไม่ได้รับมอบหมายงานนี้แล้ว: ${e.title}`, 'คุณไม่ได้รับมอบหมายงานนี้แล้ว', null, [`หน้าที่เดิม ${u.duty}`]);
 }
 // Events that start tomorrow (Bangkok), each person once; reminded_at is cleared when the event moves
 export async function eventReminders() {

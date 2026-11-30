@@ -20,7 +20,7 @@ import { audit } from './audit.mjs';
 import { one, query, tx } from './db.mjs';
 import { UPLOAD_DIR, removeStored, removeTemp, sendMedia, storeBanner } from './files.mjs';
 import { HttpError, str } from './http.mjs';
-import { eventAssigned, eventCancelled } from './notify.mjs';
+import { eventAssigned, eventCancelled, eventChanged, eventRemoved } from './notify.mjs';
 import { limit, matchesName } from './security.mjs';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -109,22 +109,24 @@ export async function checkEvent(b) {
   return { ...row, assignees };
 }
 
-// Saves the list for an event; returns the ids just added
+// Saves the list for an event; returns the ids just added, the ids kept, and the people taken off (for eventRemoved)
 async function saveAssignees(c, eventId, assignees) {
   const before = (await c.query('select user_id from event_assignments where event_id = $1', [eventId])).rows.map((r) => r.user_id);
-  await c.query('delete from event_assignments where event_id = $1 and not (user_id = any($2))', [eventId, assignees.map((a) => a.userId)]);
+  const removed = (await c.query(`delete from event_assignments a using users u where a.event_id = $1 and not (a.user_id = any($2)) and u.id = a.user_id
+    returning u.id, u.email, u.notify, a.duty`, [eventId, assignees.map((a) => a.userId)])).rows;
   for (const a of assignees) {
     await c.query(`insert into event_assignments (event_id, user_id, duty) values ($1, $2, $3)
       on conflict (event_id, user_id) do update set duty = $3`, [eventId, a.userId, a.duty]);
   }
-  return assignees.map((a) => a.userId).filter((id) => !before.includes(id));
+  const ids = assignees.map((a) => a.userId);
+  return { added: ids.filter((id) => !before.includes(id)), kept: ids.filter((id) => before.includes(id)), removed };
 }
 // d comes from checkEvent. Inside the caller's transaction (also used by requests.mjs).
 // d.status only from the import (transfer.mjs): an exported cancelled event comes back cancelled
 export async function createEvent(c, d, user) {
   const row = (await c.query(`insert into events (title, type, location, start_at, end_at, visibility, description, internal_note, created_by, status)
     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`, [d.title, d.type, d.location, d.start, d.end, d.visibility, d.description, d.note, user.id, d.status ?? 'scheduled'])).rows[0];
-  await eventAssigned(c, row, await saveAssignees(c, row.id, d.assignees));
+  await eventAssigned(c, row, (await saveAssignees(c, row.id, d.assignees)).added);
   await audit(c, user, 'event.create', row.id, `สร้างกิจกรรม ${row.title}`, { assignees: d.assignees.length, visibility: row.visibility });
   return row;
 }
@@ -253,10 +255,13 @@ router.put('/calendar/events/:id', writer, async (req, res) => {
     if (!edits(right)) d.note = was.internal_note; // never seen by a secretary, so never cleared by one
     const row = (await c.query(`update events set title = $2, type = $3, location = $4, start_at = $5, end_at = $6, visibility = $7, description = $8,
       internal_note = $9, updated_at = now() where id = $1 returning *`, [was.id, d.title, d.type, d.location, d.start, d.end, d.visibility, d.description, d.note])).rows[0];
-    const added = await saveAssignees(c, row.id, d.assignees);
+    const { added, kept, removed } = await saveAssignees(c, row.id, d.assignees);
     if (was.start_at.getTime() !== d.start.getTime()) await c.query('update event_assignments set reminded_at = null where event_id = $1', [row.id]);
+    const moved = was.start_at.getTime() !== row.start_at.getTime() || was.end_at.getTime() !== row.end_at.getTime() || (was.location ?? '') !== (row.location ?? '');
     await eventAssigned(c, row, added);
-    await audit(c, req.user, 'event.update', row.id, `แก้ไขกิจกรรม ${row.title}`, { assignees: d.assignees.length, added: added.length, visibility: row.visibility });
+    if (moved) await eventChanged(c, row, was, kept);
+    await eventRemoved(c, row, removed);
+    await audit(c, req.user, 'event.update', row.id, `แก้ไขกิจกรรม ${row.title}`, { assignees: d.assignees.length, added: added.length, removed: removed.length, moved, visibility: row.visibility });
     return row;
   });
   await respond(res, req, e);
