@@ -68,6 +68,7 @@ describe('การเข้ารหัสและลายเซ็น', () =
   });
   test('แตะการแจ้งเตือนแล้วไปหน้าที่ถูกต้อง', () => {
     assert.equal(urlOf('event.assigned', 'e1'), '/calendar.html?id=e1');
+    assert.equal(urlOf('event.removed', 'e1'), '/calendar.html', 'they may no longer open it');
     assert.equal(urlOf('request.new', 'r 1'), '/requests.html?id=r%201');
     assert.equal(urlOf('access.new', '3'), '/requests.html');
     assert.equal(urlOf('feedback.new', '3'), '/pr.html?feedback');

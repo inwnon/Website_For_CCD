@@ -106,6 +106,7 @@ async function sendToUser(userId, message) {
 // Where tapping the notification goes
 export function urlOf(kind, refId) {
   const id = encodeURIComponent(refId ?? '');
+  if (kind === 'event.removed') return '/calendar.html'; // they may no longer open the event
   if (kind.startsWith('event.')) return `/calendar.html?id=${id}`;
   if (kind.startsWith('request.')) return `/requests.html?id=${id}`;
   if (kind.startsWith('access.')) return '/requests.html';
