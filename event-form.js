@@ -258,13 +258,14 @@
     for (let m = 0; m < 1440; m += STEP) all.add(m);
     return [...all].filter((m) => m >= from && m <= to).sort((a, b) => a - b);
   };
-  // A new event starts on the day shown; today, at the next full hour
+  // A new event starts on the day shown; today, at the next full hour. Late at night: tomorrow, unless today was picked.
   function slotFor(day) {
     const now = local(new Date());
     const today = now.slice(0, 10);
-    if (day && day !== today) return { date: day, start: 9 * 60, end: 10 * 60 };
     const next = (Number(now.slice(11, 13)) + 1) * 60;
-    if (next > 22 * 60) return { date: plusDays(today, 1), start: 9 * 60, end: 10 * 60 };
+    const late = next > 22 * 60;
+    if (day && (day !== today || late)) return { date: day, start: 9 * 60, end: 10 * 60 };
+    if (late) return { date: plusDays(today, 1), start: 9 * 60, end: 10 * 60 };
     if (next < 8 * 60) return { date: today, start: 9 * 60, end: 10 * 60 };
     return { date: today, start: next, end: next + 60 };
   }
@@ -278,7 +279,8 @@
   }
   // Time combobox: type a time or pick one from the list (WAI-ARIA combobox with a listbox popup)
   function timeBox(input, list, errKey, check, onPick) {
-    let values = [], label = hhmm, value = 0, active = -1, typed = false;
+    // bad: the last typed time was refused, so the box shows the old time and saving must wait
+    let values = [], label = hhmm, value = 0, active = -1, typed = false, bad = false;
     const isOpen = () => !list.hidden;
     function paint() {
       list.replaceChildren(...values.map((m, i) => el('li', {
@@ -307,6 +309,7 @@
     function pick(m) {
       close();
       const problem = m == null ? 'พิมพ์เวลาแบบ 9.15 หรือ 13:30' : check(m);
+      bad = Boolean(problem);
       if (problem) { show(); showError(errKey, problem); input.setAttribute('aria-invalid', 'true'); return; }
       $(`#evForm [data-err="${errKey}"]`).hidden = true;
       input.removeAttribute('aria-invalid');
@@ -344,6 +347,9 @@
     return {
       set(list2, label2, current) { values = list2; label = label2; value = current; show(); if (isOpen()) paint(); },
       get: () => value,
+      bad: () => bad,
+      reset() { bad = false; },
+      focus: () => input.focus(),
     };
   }
   let startBox, endBox;
@@ -494,6 +500,10 @@
       } catch (err) { onError(err.message); }
     }
     $(search).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 250); });
+    // Enter in the search or a duty box would submit the form: save the event, or approve a request
+    const noSubmit = (e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && e.target.matches('input')) e.preventDefault(); };
+    $(search).addEventListener('keydown', noSubmit);
+    $(list).addEventListener('keydown', noSubmit);
     return {
       set(people) { chosen = people.map((a) => ({ ...a })); $(search).value = ''; busy = new Map(); paint(); find(); },
       get: () => chosen.map((a) => ({ userId: a.id, duty: a.duty })),
@@ -567,9 +577,14 @@
 
   async function save(ev) {
     ev.preventDefault();
+    const btn = $('#evSave');
+    // Ctrl+Enter submits even while the button is disabled
+    if (btn.disabled) return;
+    // A refused time keeps its message; saving now would save the old time
+    const badBox = [startBox, endBox].find((b) => b.bad());
+    if (badBox) return badBox.focus();
     clearErrors();
     const body = collect();
-    const btn = $('#evSave');
     btn.disabled = true;
     try {
       const was = opts.event;
@@ -664,6 +679,8 @@
     opts = o;
     const e = o.event || o.copy;
     clearErrors();
+    startBox.reset();
+    endBox.reset();
     $('#evTitle').textContent = o.event ? 'แก้ไขกิจกรรม' : o.copy ? 'ทำสำเนากิจกรรม' : 'สร้างกิจกรรม';
     $('#fTitle').value = e?.title || '';
     $(`[name="evType"][value="${e?.type || 'media'}"]`).checked = true;
