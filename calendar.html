@@ -188,7 +188,23 @@
     // ทั้งวัน = office hours 08:30–16:30 (the form's quick button), or midnight to midnight (older or imported events)
     const workDay = (e) => clock(e.startAt) === '08:30' && clock(e.endAt) === '16:30';
     const allDay = (e) => workDay(e) || (clock(e.startAt) === '00:00' && clock(e.endAt) === '00:00');
-    const span = (e) => (workDay(e) ? 'ทั้งวัน (08:30–16:30 น.)' : allDay(e) ? 'ทั้งวัน' : `${clock(e.startAt)}–${clock(e.endAt)} น.`);
+    const toMidnight = (e) => clock(e.endAt) === '00:00';
+    // An event's time on one day: the start on the first day, the end ("ถึง") on the last, ทั้งวัน between (as the home page)
+    function chipTime(e, day) {
+      if (allDay(e)) return 'ทั้งวัน';
+      if (day === isoDay(e.startAt)) return clock(e.startAt);
+      return day === lastDay(e) && !toMidnight(e) ? `ถึง ${clock(e.endAt)}` : 'ทั้งวัน';
+    }
+    // In words: for one day (day view card), or the whole event (detail panel, no day)
+    function span(e, day) {
+      if (workDay(e)) return 'ทั้งวัน (08:30–16:30 น.)';
+      if (allDay(e)) return 'ทั้งวัน';
+      if (isoDay(e.startAt) === lastDay(e)) return `${clock(e.startAt)}–${clock(e.endAt)} น.`;
+      if (!day) return `ตั้งแต่ ${clock(e.startAt)} น. วันแรก ถึง${toMidnight(e) ? 'เที่ยงคืน' : ` ${clock(e.endAt)} น. `}วันสุดท้าย`;
+      if (day === isoDay(e.startAt)) return `ตั้งแต่ ${clock(e.startAt)} น.`;
+      const t = chipTime(e, day);
+      return t === 'ทั้งวัน' ? t : `${t} น.`;
+    }
 
     function range() {
       if (state.view === 'month') {
@@ -228,9 +244,9 @@
 
     // ---- The three views ----
     // Month cells are narrow: the title alone, in full on hover and for screen readers. The week view has room for the time.
-    const chip = (e, wrap) => {
+    const chip = (e, day, wrap) => {
       const name = `${e.title}${e.status === 'cancelled' ? ' (ยกเลิก)' : ''}`;
-      const full = `${allDay(e) ? 'ทั้งวัน' : clock(e.startAt)} ${name}`;
+      const full = `${chipTime(e, day)} ${name}`;
       return el('button', { type: 'button', class: `cal-chip ev-${e.type} press t-quick${wrap ? ' is-wrap' : ''}${e.status === 'cancelled' ? ' is-off' : ''}`, title: full, 'aria-label': full, 'aria-pressed': String(state.picked?.id === e.id), onclick: () => pick(e) }, wrap ? full : name);
     };
     const openDay = (iso) => { state.cursor = iso; state.view = 'day'; load(); };
@@ -249,7 +265,7 @@
         const list = eventsOn(d);
         const out = d.slice(0, 7) !== month;
         cells.push(el('li', { class: `cal-cell grid min-h-[112px] content-start gap-1 border-b border-r border-line p-1.5 ${out ? 'bg-surface2' : ''}` },
-          el('div', { class: 'flex items-center justify-between' }, dayBtn(d, out), addBtn(d, 'max-sm:hidden')), list.slice(0, MAX_CHIPS).map((e) => chip(e)),
+          el('div', { class: 'flex items-center justify-between' }, dayBtn(d, out), addBtn(d, 'max-sm:hidden')), list.slice(0, MAX_CHIPS).map((e) => chip(e, d)),
           list.length > MAX_CHIPS ? el('button', { type: 'button', class: 'press t-quick rounded-lg px-2 text-left text-[12px] font-medium leading-[1.6] text-ink2 hover:text-ink', onclick: () => openDay(d) }, `อีก ${list.length - MAX_CHIPS} รายการ`) : null));
       }
       return el('div', {},
@@ -263,14 +279,14 @@
         const list = eventsOn(d);
         return el('li', { class: 'cal-cell grid min-h-[72px] content-start gap-1.5 border-b border-line p-2 md:min-h-[320px] md:border-r' },
           el('div', { class: 'flex items-center gap-2' }, el('span', { class: 'font-display text-[13px] font-medium text-ink2', 'aria-hidden': 'true' }, WEEK[weekday(d)]), dayBtn(d), addBtn(d, 'ml-auto')),
-          list.map((e) => chip(e, true)));
+          list.map((e) => chip(e, d, true)));
       }));
     }
-    function card(e) {
+    function card(e, day) {
       return el('li', {}, el('button', { type: 'button', class: `cal-card press t-quick hover-fill rounded-2xl border border-line p-4${e.status === 'cancelled' ? ' is-off' : ''}`, 'aria-pressed': String(state.picked?.id === e.id), onclick: () => pick(e) },
         el('span', { class: `ev-${e.type} justify-self-start rounded-full px-2.5 text-[12px] font-semibold leading-[1.7]` }, e.status === 'cancelled' ? `${TYPES[e.type]} · ยกเลิกแล้ว` : TYPES[e.type]),
         el('span', { class: 'cal-title font-display text-[18px] font-semibold leading-[1.45]' }, e.title),
-        el('span', { class: 'text-[14px] text-ink2' }, [span(e), e.location].filter(Boolean).join(' · ')),
+        el('span', { class: 'text-[14px] text-ink2' }, [span(e, day), e.location].filter(Boolean).join(' · ')),
         e.myDuty ? el('span', { class: 'text-[14px]' }, 'หน้าที่ของคุณ: ', el('strong', { class: 'font-semibold' }, e.myDuty)) : null));
     }
     function dayView() {
@@ -284,7 +300,7 @@
       const list = eventsOn(state.cursor);
       return el('div', { class: 'grid gap-3 p-3 sm:p-4' },
         el('ol', { class: 'grid grid-cols-7 gap-1', 'aria-label': 'เลือกวันในสัปดาห์นี้' }, strip),
-        list.length ? el('ul', { class: 'grid gap-2' }, list.map(card))
+        list.length ? el('ul', { class: 'grid gap-2' }, list.map((e) => card(e, state.cursor)))
           : el('p', { class: 'rounded-2xl bg-surface2 p-5 text-center text-[15px] text-ink2' }, 'ไม่มีงานในวันนี้'),
         state.canCreate ? el('button', { type: 'button', class: 'hover-fill press t-quick inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong font-display text-[15px] font-medium', onclick: () => openForm(null, state.cursor) }, plus(), `สร้างกิจกรรม ${shortDay(state.cursor)}`) : null);
     }
