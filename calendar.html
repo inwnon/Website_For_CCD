@@ -82,10 +82,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5 12 18l2.5-2.5"/></svg>
             <span class="max-sm:sr-only">ติดตามใน Google Calendar</span>
           </button>
-          <button id="bell" type="button" aria-label="การแจ้งเตือน" class="hover-fill press t-quick relative grid h-11 w-11 place-items-center rounded-2xl border border-line-strong max-sm:order-2">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
-            <span id="bellDot" class="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-brand" aria-hidden="true" hidden></span>
-          </button>
+          <button type="button" data-bell class="hover-fill press t-quick relative grid h-11 w-11 place-items-center rounded-2xl border border-line-strong max-sm:order-2"></button>
           <button id="newEvent" type="button" class="bg-grad press t-spring inline-flex h-11 items-center gap-2 rounded-2xl px-5 font-display text-[15px] font-semibold text-white shadow-glow hover:-translate-y-0.5 max-sm:order-5 max-sm:w-full max-sm:justify-center" hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>สร้างกิจกรรม
           </button>
@@ -98,19 +95,6 @@
       </div>
     </main>
   </div>
-
-  <!-- Notifications -->
-  <dialog id="noteDlg" class="desk-dlg max-h-[calc(100dvh-24px)] w-[min(480px,calc(100vw-24px))] rounded-card border border-line bg-shell p-0 text-ink shadow-float" aria-labelledby="noteTitle">
-    <div class="grid gap-3 p-5 sm:p-6">
-      <h2 id="noteTitle" class="font-display text-[21px] font-semibold">การแจ้งเตือน</h2>
-      <ul id="noteList" class="grid gap-2"></ul>
-      <div data-push></div>
-      <div class="flex flex-wrap justify-end gap-2">
-        <button id="noteAll" type="button" class="press t-quick h-11 rounded-2xl px-4 font-display text-[15px] font-medium hover:-translate-y-0.5">อ่านทั้งหมดแล้ว</button>
-        <button id="noteClose" type="button" class="press t-quick h-11 rounded-2xl px-5 font-display text-[15px] font-medium hover:-translate-y-0.5">ปิด</button>
-      </div>
-    </div>
-  </dialog>
 
   <!-- iCal feeds -->
   <dialog id="feedDlg" class="desk-dlg max-h-[calc(100dvh-24px)] w-[min(560px,calc(100vw-24px))] rounded-card border border-line bg-shell p-0 text-ink shadow-float" aria-labelledby="feedTitle">
@@ -149,6 +133,7 @@
   <script src="auth.js"></script>
   <script src="arrivals.js"></script>
   <script src="desk.js"></script>
+  <script src="bell.js"></script>
   <script src="push.js" defer></script>
   <script src="event-form.js"></script>
   <script src="banner-view.js"></script>
@@ -357,31 +342,11 @@
       } catch (err) { toast(err.message, true); }
     }
 
-    // ---- Notifications ----
-    function paintBell(unread) {
-      $('#bellDot').hidden = !unread;
-      $('#bell').setAttribute('aria-label', unread ? `การแจ้งเตือน ${unread} รายการใหม่` : 'การแจ้งเตือน');
-    }
-    async function loadNotes(show) {
-      try {
-        const { items, unread } = await api('/notifications');
-        paintBell(unread);
-        if (!show) return;
-        $('#noteAll').hidden = !unread;
-        $('#noteList').replaceChildren(...(items.length ? items.map((n) => el('li', {}, el('button', { type: 'button', class: 'hover-fill press t-quick grid w-full gap-0.5 rounded-xl px-3 py-2 text-left', onclick: () => openNote(n) },
-          el('span', { class: `text-[14px] ${n.readAt ? '' : 'font-semibold'}` }, n.readAt ? n.text : `ใหม่: ${n.text}`),
-          el('span', { class: 'text-[13px] text-ink2' }, dayTime(n.createdAt))))) : [el('li', { class: 'text-[15px] text-ink2' }, 'ยังไม่มีการแจ้งเตือน')]));
-        if (!$('#noteDlg').open) $('#noteDlg').showModal();
-      } catch (err) { toast(err.message, true); }
-    }
-    async function openNote(n) {
-      $('#noteDlg').close();
-      if (!n.readAt) { try { await api(`/notifications/${n.id}/read`, { method: 'POST', body: {} }); } catch (e) {} }
-      if (n.kind.startsWith('request.')) { location.href = `requests.html?id=${n.refId}`; return; }
-      if (n.kind.startsWith('access.')) { location.href = 'requests.html'; return; }
-      if (n.kind === 'feedback.new') { location.href = 'pr.html?feedback=1'; return; }
-      loadNotes(false);
+    // Notices about events open here (bell.js); a removed one only marks it read
+    function eventNote(n) {
+      if (!n.kind.startsWith('event.')) return false;
       if (n.refId && n.kind !== 'event.removed') openEvent(n.refId);
+      return true;
     }
 
     // ---- iCal feeds: the private link is shown once, right after it is made ----
@@ -424,8 +389,6 @@
       $('#next').addEventListener('click', () => step(1));
       $('#today').addEventListener('click', () => { state.cursor = isoDay(); load(); });
       $('#newEvent').addEventListener('click', () => openForm(null));
-      $('#bell').addEventListener('click', () => loadNotes(true));
-      $('#noteClose').addEventListener('click', () => $('#noteDlg').close());
       $('#feedBtn').addEventListener('click', openFeed);
       $('#feedClose').addEventListener('click', () => $('#feedDlg').close());
       $('#feedCopy').addEventListener('click', () => copy($('#feedUrl')));
@@ -450,13 +413,10 @@
           toast('ยกเลิกลิงก์แล้ว ปฏิทินที่ใช้ลิงก์นี้จะไม่ได้รับงานใหม่');
         } catch (err) { toast(err.message, true); }
       });
-      $('#noteAll').addEventListener('click', async () => {
-        try { await api('/notifications/read-all', { method: 'POST', body: {} }); $('#noteDlg').close(); paintBell(0); } catch (err) { toast(err.message, true); }
-      });
       small.addEventListener('change', () => { if (small.matches && state.view === 'month') { state.view = 'day'; load(); } });
 
-      loadNotes(false);
-      const id = new URLSearchParams(location.search).get('id');
+      BELL.start({ open: eventNote });
+      const id =new URLSearchParams(location.search).get('id');
       if (id) await openEvent(id); else await load();
     })();
   </script>
