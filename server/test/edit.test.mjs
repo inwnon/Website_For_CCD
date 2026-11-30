@@ -58,6 +58,10 @@ describe('แก้ไขข่าว before publishing (pr.html)', () => {
   });
   test('publishing takes the text settings into the story and clears the edited version', async () => {
     const photos = (await pr.call('GET', `/api/submissions/${ref}`)).body.submission.files.filter((f) => f.kind === 'photo');
+    // ลิงก์วิดีโอ: only a link from one of the video platforms, as on import
+    const bad = await pr.call('POST', `/api/pr/submissions/${ref}/publish`, { body: NEWS.body, categories: NEWS.categories, audience: ['public'], videoUrl: 'javascript:alert(1)' });
+    assert.equal(bad.status, 400);
+    assert.ok(bad.body.details.videoUrl);
     const p = await pr.call('POST', `/api/pr/submissions/${ref}/publish`, { title: 'หัวข้อที่ทีม PR แก้', body: NEWS.body, bodySize: 18, bodyLeading: 'tight',
       categories: NEWS.categories, audience: ['public'], cover: photos[0].id, gallery: [photos[1].id] });
     assert.equal(p.status, 201, JSON.stringify(p.body));
@@ -136,6 +140,8 @@ describe('pictures in the order dragged', () => {
 
 describe('ลบข่าว (withdrawn stories)', () => {
   test('only a withdrawn story; gone for good, its work moves to ลบแล้ว', async () => {
+    const set = await pr.call('POST', '/api/pr/collections', { title: 'อัลบั้มทดสอบลบข่าว', items: [newsId] });
+    assert.equal(set.status, 201, JSON.stringify(set.body));
     assert.equal((await pr.call('DELETE', `/api/pr/news/${newsId}`)).status, 409, 'withdraw first');
     assert.equal((await pr.call('POST', `/api/pr/news/${newsId}/withdraw`, { reason: 'ทดสอบลบข่าว' })).status, 200);
     assert.equal((await staff.call('DELETE', `/api/pr/news/${newsId}`)).status, 403);
@@ -143,6 +149,8 @@ describe('ลบข่าว (withdrawn stories)', () => {
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal((await anon.call('GET', `/api/news/${newsId}`)).status, 404);
     assert.ok(!existsSync(abs(`media/${newsId}`)));
+    const items = (await query('select items from collections where id = $1', [set.body.collection.id])).rows[0].items;
+    assert.deepEqual(items, [], 'out of its album too, so it no longer counts towards a full one');
     assert.equal((await pr.call('GET', `/api/pr/submissions/${ref}`)).body.submission.status, 'rejected');
     assert.equal((await staff.call('GET', `/api/submissions/${ref}`)).status, 404, 'gone for the sender, as ลบข่าว');
   });

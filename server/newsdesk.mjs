@@ -177,6 +177,8 @@ router.delete('/pr/news/:id', async (req, res) => {
     const work = n.submission_id && (await c.query("update submissions set status = 'rejected', pr_unread = false where id = $1 and status = 'published' returning id", [n.submission_id])).rows[0];
     if (work) await c.query("insert into submission_events (submission_id, status, actor_id) values ($1, 'rejected', $2)", [work.id, req.user.id]);
     await c.query('update news set related = array_remove(related, $1) where $1 = any(related)', [n.id]);
+    // Out of its albums too, or the id stays in the list and counts towards a full one (MAX_ITEMS)
+    await c.query('update collections set items = array_remove(items, $1) where $1 = any(items)', [n.id]);
     await c.query('delete from news where id = $1', [n.id]);
     await audit(c, req.user, 'news.delete', n.id, `ลบข่าว "${n.title}"`, { unit: n.unit, publishedAt: n.published_at, withdrawnReason: n.withdrawn_reason });
   }, req.user);

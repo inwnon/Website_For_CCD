@@ -20,7 +20,7 @@ import { prUnreadCount, publicUser, requestsPendingCount, requirePr } from './au
 import { one, query, tx } from './db.mjs';
 import { abs, publishImage, removeMedia } from './files.mjs';
 import { HttpError, offsetOf, str } from './http.mjs';
-import { AUDIENCES, MAX_CATS, SOLO_MSG, albumSet, albumUrl, audienceLabel, bodyLeading, bodySize, categories, slugField, soloOk, videoLinks } from './rules.mjs';
+import { AUDIENCES, MAX_CATS, PLATFORMS, SOLO_MSG, albumSet, albumUrl, audienceLabel, bodyLeading, bodySize, categories, slugField, soloOk, videoLinks } from './rules.mjs';
 import { applyRole, checkRole } from './admin.mjs';
 import { audit } from './audit.mjs';
 import { prMessaged, statusChanged } from './notify.mjs';
@@ -258,6 +258,7 @@ router.post('/pr/submissions/:ref/publish', async (req, res) => {
   if (more.error) errors.videoLinks = more.error;
   if (s.type === 'news' && story.body.length < 50) errors.body = 'ใส่เนื้อหาข่าวก่อนเผยแพร่';
   if (s.type === 'video' && !story.video_url) errors.videoUrl = 'ใส่ลิงก์วิดีโอที่เผยแพร่แล้ว (เช่น YouTube ของมหาวิทยาลัย)';
+  else if (story.video_url && !Object.values(PLATFORMS).some((r) => r.test(story.video_url))) errors.videoUrl = 'ลิงก์วิดีโอไม่ถูกต้อง';
   if (!story.categories.length) errors.categories = 'เลือกประเภทข่าวอย่างน้อย 1 ประเภท';
   else if (!story.categories.every((c) => categories().includes(c)) || story.categories.length > MAX_CATS) errors.categories = 'ประเภทข่าวไม่ถูกต้อง';
   else if (!soloOk(story.categories)) errors.categories = SOLO_MSG;
