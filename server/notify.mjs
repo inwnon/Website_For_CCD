@@ -122,6 +122,8 @@ export async function toPrTeam(db, kind, s, user, quote) {
 const WHEN = new Intl.DateTimeFormat('th-TH', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
 const whereWhen = (e) => [`${WHEN.format(e.start_at)} น.`, ...(e.location ? [`สถานที่ ${e.location}`] : [])];
 async function tell(db, u, kind, e, text, title, duty, more = []) {
+  // An event already over (added afterwards for the record) is nothing anyone needs to act on; one still running is
+  if (e.end_at.getTime() <= Date.now()) return;
   await db.query('insert into notifications (user_id, kind, ref_id, text) values ($1, $2, $3, $4)', [u.id, kind, e.id, text]);
   if (!wants(u.notify, 'assign')) return;
   const lines = [e.title, ...whereWhen(e), ...(duty ? [`หน้าที่ของคุณ ${duty}`] : []), ...more];
@@ -157,7 +159,7 @@ export async function eventReminders() {
     const rows = (await c.query(`update event_assignments a set reminded_at = now() from events e, users u
       where e.id = a.event_id and u.id = a.user_id and a.reminded_at is null and e.status = 'scheduled'
         and (e.start_at at time zone 'Asia/Bangkok')::date = (now() at time zone 'Asia/Bangkok')::date + 1
-      returning e.id, e.title, e.location, e.start_at, a.duty, u.id user_id, u.email, u.notify`)).rows;
+      returning e.id, e.title, e.location, e.start_at, e.end_at, a.duty, u.id user_id, u.email, u.notify`)).rows;
     for (const r of rows) await tell(c, { id: r.user_id, email: r.email, notify: r.notify }, 'event.reminder', r, `พรุ่งนี้มีงาน: ${r.title}`, 'พรุ่งนี้คุณมีงาน', r.duty);
   });
 }
