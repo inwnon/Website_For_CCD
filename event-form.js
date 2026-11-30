@@ -245,9 +245,11 @@
   const plusDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const daysApart = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
   const dayOf = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+  // ทั้งวัน = office hours, 08:30–16:30 (also on each day of a multi-day event)
+  const DAY_FROM = 510, DAY_TO = 990, WHOLE_DAY = 'ทั้งวัน (08:30–16:30 น.)';
   const PRESETS = [
     { label: '30 นาที', add: 30 }, { label: '1 ชม.', add: 60 }, { label: '2 ชม.', add: 120 },
-    { label: 'ช่วงเช้า 08:30–12:00', from: 510, to: 720 }, { label: 'ช่วงบ่าย 13:00–16:30', from: 780, to: 990 }, { label: 'เวลาราชการ 08:30–16:30', from: 510, to: 990 },
+    { label: 'ช่วงเช้า 08:30–12:00', from: 510, to: 720 }, { label: 'ช่วงบ่าย 13:00–16:30', from: 780, to: 990 }, { label: 'ทั้งวัน 08:30–16:30', from: DAY_FROM, to: DAY_TO, multi: true },
   ];
   let length = 60, lastDate = '';
   // The 30-minute list, plus the time a box holds when it is off the list (09:15 typed, or saved earlier)
@@ -359,8 +361,7 @@
     const start = startBox.get(), end = endBox.get();
     $('#fWhen').classList.toggle('is-multi', multi);
     $('#fWhen .ef-a-edate').hidden = !multi;
-    $('#fPills').hidden = multi;
-    $('#fPills').replaceChildren(...PRESETS.map((p) => el('button', {
+    $('#fPills').replaceChildren(...PRESETS.filter((p) => !multi || p.multi).map((p) => el('button', {
       type: 'button', class: 'ef-pill', 'aria-pressed': String(p.add ? end - start === p.add : start === p.from && end === p.to),
       onclick: () => {
         const from = p.add ? start : p.from;
@@ -371,9 +372,10 @@
       },
     }, p.label)));
     const T = window.ThaiDate;
-    const text = !date ? '' : multi
-      ? `${T ? T.thai(dayOf(date)) : date} ${hhmm(start)} น. ถึง ${T ? T.thai(dayOf(endDate)) : endDate} ${hhmm(end)} น.`
-      : `${T ? T.longThai(dayOf(date)) : date} · ${hhmm(start)}–${hhmm(end)} น. (${span(end - start)})`;
+    const whole = start === DAY_FROM && end === DAY_TO;
+    const text = !date ? '' : multi && whole ? `${T ? T.thai(dayOf(date)) : date} ถึง ${T ? T.thai(dayOf(endDate)) : endDate} · ${WHOLE_DAY}`
+      : multi ? `${T ? T.thai(dayOf(date)) : date} ${hhmm(start)} น. ถึง ${T ? T.thai(dayOf(endDate)) : endDate} ${hhmm(end)} น.`
+        : `${T ? T.longThai(dayOf(date)) : date} · ${whole ? WHOLE_DAY : `${hhmm(start)}–${hhmm(end)} น. (${span(end - start)})`}`;
     $('#fWhenSum').replaceChildren(svgIcon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>'), el('span', {}, text));
     who?.recheck();
   }
@@ -421,7 +423,12 @@
   const DUTIES = ['ช่างภาพ', 'ถ่ายวิดีโอ', 'เขียนข่าว', 'พิธีกร', 'ประสานงาน', 'ดูแลโซเชียล'];
   const thaiFmt = (o) => new Intl.DateTimeFormat('th-TH', { ...o, timeZone: TZ });
   const dayMonth = thaiFmt({ day: 'numeric', month: 'short' }), hourMin = thaiFmt({ hour: '2-digit', minute: '2-digit' });
-  const busyText = (c) => `“${c.title}” ${dayMonth.format(new Date(c.startAt))} ${hourMin.format(new Date(c.startAt))}–${hourMin.format(new Date(c.endAt))} น.`;
+  const busyText = (c) => {
+    const a = new Date(c.startAt), b = new Date(c.endAt);
+    if (hourMin.format(a) !== '08:30' || hourMin.format(b) !== '16:30') return `“${c.title}” ${dayMonth.format(a)} ${hourMin.format(a)}–${hourMin.format(b)} น.`;
+    const first = dayMonth.format(a), last = dayMonth.format(b);
+    return `“${c.title}” ${first === last ? first : `${first}–${last}`} ทั้งวัน`;
+  };
 
   function picker({ list, search, found, onError, when }) {
     let chosen = [], shown = [], busy = new Map(), timer = null, again = null, turn = 0;
