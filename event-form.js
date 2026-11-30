@@ -5,8 +5,8 @@
 //   showNote offers the internal note (PR and admin); notify(text) reports success; onSaved(event) runs after saving.
 //   Banners picked in the form are uploaded (and removed ones deleted) right after the event is saved.
 // EventForm.cancel({ event, notify, onDone }): asks first, then cancels.
-// EventForm.picker({ list, search, found, onError, when }): the people picker alone, for requests.html (selectors of its two <ul>s
-//   and <input>); when() gives { startAt, endAt, except } so people already on another event then are flagged (a warning only).
+// EventForm.picker({ list, search, found, onError, when }): the people picker alone, for requests.html (selectors of the chosen <ul>,
+//   the combobox <input> and its listbox <ul class="ef-cbx" hidden>, the two inside a relative wrapper); when() gives { startAt, endAt, except } so people already on another event then are flagged (a warning only).
 // Rights are the server's: this only offers what it was told to.
 (function () {
   const TZ = 'Asia/Bangkok';
@@ -88,6 +88,7 @@
     .ef-cbx li.is-active { box-shadow: inset 0 0 0 2px rgb(var(--focus)); }
     .ef-cbx li:active { opacity: .7; }
     .ef-cbx li[aria-selected="true"] { color: rgb(var(--purple)); font-weight: 600; }
+    .ef-cbx li[aria-disabled="true"] { cursor: default; background: none; box-shadow: none; opacity: 1; font-size: 13px; color: rgb(var(--ink-2)); }
     .ef-kbd { border: 1px solid rgb(var(--line-strong)); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; font-family: inherit; font-size: 12px; }
     @media (prefers-reduced-motion: reduce) {
       .ef-full[open] { animation: none; }
@@ -98,6 +99,7 @@
   const ERROR = 'text-[14px] font-medium text-brand';
   const STAR = '<span class="text-brand">*</span>';
   const MINI = 'text-[13px] font-semibold text-ink2';
+  const WHO_BOX = 'type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="whoList" autocomplete="off" spellcheck="false" placeholder="เลือก หรือพิมพ์ค้นหาทีม PR / นักศึกษา" class="ef-field ef-sel h-12 w-full rounded-2xl pl-4 pr-11 text-[15px]"';
   const TIME_BOX = (list) => `type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${list}" autocomplete="off" spellcheck="false" inputmode="decimal" maxlength="8" class="ef-field ef-sel h-12 w-full rounded-2xl pl-4 pr-10 text-[15px]"`;
   const CHEV = '<svg class="ef-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   // Save sits in the header, so it is always in view; the parts used less often are folded and say what is inside
@@ -143,8 +145,7 @@
         <section aria-labelledby="whoTitle" class="grid gap-2">
           <label id="whoTitle" for="fWho" class="${LABEL}">มอบหมายคนรับผิดชอบ</label>
           <ul id="chosen" class="grid gap-2"></ul>
-          <input id="fWho" type="search" autocomplete="off" placeholder="ค้นหาชื่อทีม PR หรือนักศึกษา" class="ef-field h-12 rounded-2xl px-4 text-[15px]">
-          <ul id="whoList" class="grid gap-1" aria-label="คนที่มอบหมายได้"></ul>
+          <div class="relative"><input id="fWho" ${WHO_BOX}><ul id="whoList" role="listbox" aria-label="คนที่มอบหมายได้" class="ef-cbx scroll-thin" hidden></ul></div>
           <span data-err="assignees" class="${ERROR}" hidden></span>
         </section>
         <details id="fMoreA" class="ef-more">
@@ -437,7 +438,9 @@
   };
 
   function picker({ list, search, found, onError, when }) {
-    let chosen = [], shown = [], busy = new Map(), timer = null, again = null, turn = 0;
+    // shown: the options in the open list (at most SHOW, so with 30 chosen the clash check stays inside its limit)
+    let chosen = [], shown = [], busy = new Map(), timer = null, again = null, turn = 0, ask = 0, active = -1;
+    const SHOW = 10, box = $(search), pop = $(found);
     addCss();
     // Warnings go in fixed slots, so a check never rebuilds the duty boxes someone is typing in
     function paintBusy() {
@@ -466,46 +469,96 @@
     function paint() {
       $(list).replaceChildren(...chosen.map((a) => {
         const name = a.name || a.email || 'ไม่ระบุชื่อ';
-        const chips = DUTIES.map((d) => el('button', { type: 'button', class: 'ef-pill is-sm', 'aria-pressed': String(a.duty === d), onclick: () => { a.duty = d; box.value = d; mark(); } }, d));
+        const chips = DUTIES.map((d) => el('button', { type: 'button', class: 'ef-pill is-sm', 'aria-pressed': String(a.duty === d), onclick: () => { a.duty = d; dutyBox.value = d; mark(); } }, d));
         const mark = () => chips.forEach((c) => c.setAttribute('aria-pressed', String(c.textContent === a.duty)));
-        const box = el('input', { maxlength: '120', value: a.duty, placeholder: 'หน้าที่ เช่น ช่างภาพ', 'aria-label': `หน้าที่ของ ${name}`, 'data-duty': a.id, class: 'ef-field h-11 min-w-0 rounded-xl px-3 text-[14px]', oninput: (e) => { a.duty = e.target.value; mark(); } });
+        const dutyBox = el('input', { maxlength: '120', value: a.duty, placeholder: 'หน้าที่ เช่น ช่างภาพ', 'aria-label': `หน้าที่ของ ${name}`, 'data-duty': a.id, class: 'ef-field h-11 min-w-0 rounded-xl px-3 text-[14px]', oninput: (e) => { a.duty = e.target.value; mark(); } });
         return el('li', { class: 'grid gap-2 rounded-2xl bg-surface2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-center' },
           el('span', { class: 'text-[14px] font-medium' }, name),
-          box,
-          el('button', { type: 'button', class: 'press t-quick h-11 rounded-xl px-3 text-[14px] font-medium text-brand', 'aria-label': `เอาออก ${name}`, onclick: () => { chosen = chosen.filter((x) => x !== a); paint(); find(); } }, 'เอาออก'),
+          dutyBox,
+          el('button', { type: 'button', class: 'press t-quick h-11 rounded-xl px-3 text-[14px] font-medium text-brand', 'aria-label': `เอาออก ${name}`, onclick: () => { chosen = chosen.filter((x) => x !== a); paint(); box.focus(); } }, 'เอาออก'),
           el('div', { class: 'flex flex-wrap gap-1.5 sm:col-span-3', role: 'group', 'aria-label': `หน้าที่ที่ใช้บ่อย สำหรับ ${name}` }, ...chips),
           el('p', { class: 'ef-busy rounded-xl px-3 py-1.5 text-[13px] font-medium leading-[1.6] sm:col-span-3', 'data-busy': a.id, 'aria-live': 'polite' }));
       }));
       paintBusy();
     }
+    // Combobox: the list opens on click, typing or ↓ (WAI-ARIA combobox with a listbox popup, like the time boxes)
+    const isOpen = () => !pop.hidden;
+    function setActive(i) {
+      active = i;
+      [...pop.children].forEach((li, n) => li.classList.toggle('is-active', n === i));
+      if (i < 0) return box.removeAttribute('aria-activedescendant');
+      box.setAttribute('aria-activedescendant', pop.children[i].id);
+      pop.children[i].scrollIntoView({ block: 'nearest' });
+    }
+    function open() {
+      if (isOpen()) return;
+      pop.hidden = false;
+      box.setAttribute('aria-expanded', 'true');
+      find();
+    }
+    function close() {
+      clearTimeout(timer);
+      ask++;
+      pop.hidden = true;
+      box.setAttribute('aria-expanded', 'false');
+      setActive(-1);
+      shown = [];
+    }
+    function choose(p) {
+      chosen.push({ id: p.id, name: p.name, email: p.email, duty: '' });
+      box.value = '';
+      close();
+      paint();
+      $(`[data-duty="${p.id}"]`)?.focus();
+    }
     async function find() {
+      const mine = ++ask, q = box.value.trim();
       try {
-        const { items } = await window.api(`/calendar/people?q=${encodeURIComponent($(search).value.trim())}`);
-        const left = items.filter((p) => !chosen.some((a) => a.id === p.id)).slice(0, 6);
-        shown = left;
-        $(found).replaceChildren(...left.map((p) => el('li', {}, el('button', {
-          type: 'button', class: 'hover-fill press t-quick flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-[14px]',
-          onclick: () => {
-            chosen.push({ id: p.id, name: p.name, email: p.email, duty: '' });
-            paint();
-            find();
-            $(`[data-duty="${p.id}"]`)?.focus();
-          },
-        }, el('span', { class: 'min-w-0 truncate font-medium' }, p.name || p.email || 'ไม่ระบุชื่อ'),
-        el('span', { class: 'flex shrink-0 items-center gap-2' },
-          el('span', { class: 'ef-busy rounded-full px-2 text-[12px] font-semibold leading-[1.7]', 'data-busy': p.id, hidden: '' }, 'ติดงาน'),
-          el('span', { class: 'text-[13px] text-ink2' }, ROLES[p.role] || 'นักศึกษา'))))));
+        const { items } = await window.api(`/calendar/people?q=${encodeURIComponent(q)}`);
+        if (mine !== ask || !isOpen()) return;
+        const left = items.filter((p) => !chosen.some((a) => a.id === p.id));
+        shown = left.slice(0, SHOW);
+        const note = (text) => el('li', { role: 'option', 'aria-disabled': 'true' }, text);
+        pop.replaceChildren(...shown.map((p) => el('li', { id: `${pop.id}-${p.id}`, role: 'option', class: 'min-h-11 justify-between gap-3', onclick: () => choose(p) },
+          el('span', { class: 'min-w-0 truncate font-medium' }, p.name || p.email || 'ไม่ระบุชื่อ'),
+          el('span', { class: 'flex shrink-0 items-center gap-2' },
+            el('span', { class: 'ef-busy rounded-full px-2 text-[12px] font-semibold leading-[1.7]', 'data-busy': p.id, hidden: '' }, 'ติดงาน'),
+            el('span', { class: 'text-[13px] text-ink2' }, ROLES[p.role] || 'นักศึกษา')))),
+        ...(shown.length ? [] : [note(q ? 'ไม่พบชื่อที่ค้นหา' : 'ไม่มีคนให้เลือกเพิ่ม')]),
+        ...(left.length > SHOW ? [note(`มีอีก ${left.length - SHOW} คน พิมพ์ชื่อเพื่อค้นหา`)] : []));
+        pop.scrollIntoView({ block: 'nearest' });
+        setActive(q && shown.length ? 0 : -1);
         paintBusy();
         check();
-      } catch (err) { onError(err.message); }
+      } catch (err) { if (mine === ask) onError(err.message); }
     }
-    $(search).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 250); });
-    // Enter in the search or a duty box would submit the form: save the event, or approve a request
-    const noSubmit = (e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && e.target.matches('input')) e.preventDefault(); };
-    $(search).addEventListener('keydown', noSubmit);
-    $(list).addEventListener('keydown', noSubmit);
+    box.addEventListener('click', () => (isOpen() ? close() : open()));
+    box.addEventListener('input', () => {
+      if (!isOpen()) return open();
+      clearTimeout(timer);
+      timer = setTimeout(find, 250);
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen()) return open();
+        if (shown.length) setActive(Math.min(shown.length - 1, Math.max(0, active + (e.key === 'ArrowDown' ? 1 : -1))));
+      } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+        // Enter would submit the form: save the event, or approve a request (Ctrl+Enter still does)
+        e.preventDefault();
+        if (isOpen() && shown[active]) choose(shown[active]);
+      } else if (e.key === 'Escape' && isOpen()) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    });
+    box.addEventListener('blur', close);
+    pop.addEventListener('mousedown', (e) => e.preventDefault());
+    // Enter in a duty box would submit the form too
+    $(list).addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && e.target.matches('input')) e.preventDefault(); });
     return {
-      set(people) { chosen = people.map((a) => ({ ...a })); $(search).value = ''; busy = new Map(); paint(); find(); },
+      set(people) { chosen = people.map((a) => ({ ...a })); box.value = ''; close(); busy = new Map(); paint(); check(); },
       get: () => chosen.map((a) => ({ userId: a.id, duty: a.duty })),
       // After the time changes
       recheck() { clearTimeout(again); again = setTimeout(check, 300); },
