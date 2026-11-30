@@ -143,7 +143,7 @@
           <input id="fLocation" maxlength="200" class="ef-field h-12 rounded-2xl px-4 text-[15px]">
         </div>
         <section aria-labelledby="whoTitle" class="grid gap-2">
-          <label id="whoTitle" for="fWho" class="${LABEL}">มอบหมายคนรับผิดชอบ</label>
+          <label id="whoTitle" for="fWho" class="${LABEL} justify-self-start">มอบหมายคนรับผิดชอบ</label>
           <ul id="chosen" class="grid gap-2"></ul>
           <div class="relative"><input id="fWho" ${WHO_BOX}><ul id="whoList" role="listbox" aria-label="คนที่มอบหมายได้" class="ef-cbx scroll-thin" hidden></ul></div>
           <span data-err="assignees" class="${ERROR}" hidden></span>
@@ -554,6 +554,8 @@
       }
     });
     box.addEventListener('blur', close);
+    // A click on the label clicks the box too: keep the focus, so an open list closes instead of closing and opening again
+    document.querySelector(`label[for="${box.id}"]`)?.addEventListener('mousedown', (e) => { if (document.activeElement === box) e.preventDefault(); });
     pop.addEventListener('mousedown', (e) => e.preventDefault());
     // Enter in a duty box would submit the form too
     $(list).addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && e.target.matches('input')) e.preventDefault(); });
