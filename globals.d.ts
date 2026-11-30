@@ -17,6 +17,7 @@ interface Window {
   onArrivals?: (items: any[]) => void;
   onRequestArrivals?: (requests: any[]) => void;
   BannerView: any;
+  BELL: { start: (opts?: { open?: (n: any) => boolean }) => void };
   DESK: any;
   EventForm: any;
   NAME_PREFIXES: string[];
@@ -32,6 +33,7 @@ interface Window {
 }
 declare var api: Window['api'];
 declare var BannerView: Window['BannerView'];
+declare var BELL: Window['BELL'];
 declare var DESK: Window['DESK'];
 declare var EventForm: Window['EventForm'];
 declare var ORG: Window['ORG'];
