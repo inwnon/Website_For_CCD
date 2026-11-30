@@ -495,7 +495,7 @@
       $('#okName').textContent = state.open.title;
       $('#fOkNote').value = '';
       $('#okErr').hidden = true;
-      state.who ||= EventForm.picker({ list: '#chosen', search: '#fWho', found: '#whoList', onError: (text) => { $('#okErr').textContent = text; $('#okErr').hidden = false; } });
+      state.who ||= EventForm.picker({ list: '#chosen', search: '#fWho', found: '#whoList', onError: (text) => { $('#okErr').textContent = text; $('#okErr').hidden = false; }, when: () => ({ startAt: state.open.startAt, endAt: state.open.endAt }) });
       state.who.set([]);
       $('#okDlg').showModal();
     }

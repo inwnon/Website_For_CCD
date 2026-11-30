@@ -200,6 +200,21 @@ router.get('/calendar/people', writer, async (req, res) => {
   res.json({ items: rows.filter(assignable).map((u) => ({ id: u.id, name: u.name, role: u.role, ...(full ? { email: u.email } : {}) })) });
 });
 
+// For the people picker: the scheduled events these people are already on in a time slot (ends touching do not clash).
+// Only titles and times, which everyone with this right already sees on the calendar; `except` is the event being edited.
+router.get('/calendar/clashes', writer, async (req, res) => {
+  const { startAt, endAt, people, except } = req.query;
+  const start = time(startAt), end = time(endAt);
+  if (!start || !end || end <= start || end.getTime() - start.getTime() > MAX_RANGE_DAYS * DAY_MS) throw new HttpError(400, 'เลือกช่วงเวลาให้ถูกต้อง');
+  const list = typeof people === 'string' && people ? people.split(',') : [];
+  if (!list.length || list.length > MAX_ASSIGNEES + 10 || !list.every((id) => UUID.test(id))) throw new HttpError(400, 'ไม่พบบางคนที่เลือก');
+  if (except !== undefined && (typeof except !== 'string' || !UUID.test(except))) throw new HttpError(400, 'ไม่พบกิจกรรมนี้');
+  const rows = (await query(`select a.user_id, e.title, e.start_at, e.end_at from event_assignments a join events e on e.id = a.event_id
+    where a.user_id = any($1) and e.status = 'scheduled' and e.start_at < $3 and e.end_at > $2 and ($4::uuid is null or e.id <> $4)
+    order by e.start_at, e.title limit 200`, [list, start, end, except ?? null])).rows;
+  res.json({ items: rows.map((r) => ({ userId: r.user_id, title: r.title, startAt: r.start_at, endAt: r.end_at })) });
+});
+
 router.get('/calendar/events', requireModule('calendar'), async (req, res) => {
   const right = rightOf(req.user, 'calendar');
   const { from, to } = range(req.query);

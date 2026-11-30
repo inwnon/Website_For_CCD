@@ -5,7 +5,8 @@
 //   showNote offers the internal note (PR and admin); notify(text) reports success; onSaved(event) runs after saving.
 //   Banners picked in the form are uploaded (and removed ones deleted) right after the event is saved.
 // EventForm.cancel({ event, notify, onDone }): asks first, then cancels.
-// EventForm.picker({ list, search, found, onError }): the people picker alone, for requests.html (selectors of its two <ul>s and <input>).
+// EventForm.picker({ list, search, found, onError, when }): the people picker alone, for requests.html (selectors of its two <ul>s
+//   and <input>); when() gives { startAt, endAt, except } so people already on another event then are flagged (a warning only).
 // Rights are the server's: this only offers what it was told to.
 (function () {
   const TZ = 'Asia/Bangkok';
@@ -55,6 +56,8 @@
     .ef-pill:hover { border-color: rgb(var(--purple) / .7); }
     .ef-pill:active { transform: scale(.95); }
     .ef-pill[aria-pressed="true"] { border-color: rgb(var(--purple) / .6); background: rgb(var(--purple-soft)); color: rgb(var(--purple)); font-weight: 600; }
+    .ef-pill.is-sm { min-height: 32px; padding: 0 10px; font-size: 13px; }
+    .ef-busy { background: rgb(var(--gold-soft)); color: rgb(var(--gold)); }
     .ef-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
     .ef-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
     .ef-track { position: relative; flex-shrink: 0; width: 44px; height: 26px; border-radius: 999px; background: rgb(var(--line-strong)); }
@@ -372,6 +375,7 @@
       ? `${T ? T.thai(dayOf(date)) : date} ${hhmm(start)} น. ถึง ${T ? T.thai(dayOf(endDate)) : endDate} ${hhmm(end)} น.`
       : `${T ? T.longThai(dayOf(date)) : date} · ${hhmm(start)}–${hhmm(end)} น. (${span(end - start)})`;
     $('#fWhenSum').replaceChildren(svgIcon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>'), el('span', {}, text));
+    who?.recheck();
   }
   // The folded parts say what they hold, so nothing is hidden by surprise
   function paintFolds() {
@@ -413,22 +417,59 @@
 
   const addCss = () => { if (!$('#eventFormCss')) document.head.insertAdjacentHTML('beforeend', `<style id="eventFormCss">${CSS}</style>`); };
 
-  function picker({ list, search, found, onError }) {
-    let chosen = [], timer = null;
+  // The usual duties of the office: one tap fills the box, which still takes anything typed
+  const DUTIES = ['ช่างภาพ', 'ถ่ายวิดีโอ', 'เขียนข่าว', 'พิธีกร', 'ประสานงาน', 'ดูแลโซเชียล'];
+  const thaiFmt = (o) => new Intl.DateTimeFormat('th-TH', { ...o, timeZone: TZ });
+  const dayMonth = thaiFmt({ day: 'numeric', month: 'short' }), hourMin = thaiFmt({ hour: '2-digit', minute: '2-digit' });
+  const busyText = (c) => `“${c.title}” ${dayMonth.format(new Date(c.startAt))} ${hourMin.format(new Date(c.startAt))}–${hourMin.format(new Date(c.endAt))} น.`;
+
+  function picker({ list, search, found, onError, when }) {
+    let chosen = [], shown = [], busy = new Map(), timer = null, again = null, turn = 0;
     addCss();
+    // Warnings go in fixed slots, so a check never rebuilds the duty boxes someone is typing in
+    function paintBusy() {
+      for (const slot of $(list).querySelectorAll('[data-busy]')) {
+        const on = busy.get(slot.dataset.busy) || [];
+        slot.hidden = !on.length;
+        slot.textContent = on.length ? `ติดงานอื่นช่วงนี้: ${on.slice(0, 2).map(busyText).join(', ')}${on.length > 2 ? ` และอีก ${on.length - 2} งาน` : ''}` : '';
+      }
+      for (const slot of $(found).querySelectorAll('[data-busy]')) slot.hidden = !busy.has(slot.dataset.busy);
+    }
+    async function check() {
+      const w = when?.();
+      const ids = [...new Set([...chosen, ...shown].map((p) => p.id))];
+      const mine = ++turn;
+      let next = new Map();
+      if (w?.startAt && w?.endAt && ids.length) {
+        try {
+          const q = new URLSearchParams({ startAt: w.startAt, endAt: w.endAt, people: ids.join(','), ...(w.except ? { except: w.except } : {}) });
+          for (const c of (await window.api(`/calendar/clashes?${q}`)).items) next.set(c.userId, [...(next.get(c.userId) || []), c]);
+        } catch { next = new Map(); }
+      }
+      if (mine !== turn) return;
+      busy = next;
+      paintBusy();
+    }
     function paint() {
       $(list).replaceChildren(...chosen.map((a) => {
         const name = a.name || a.email || 'ไม่ระบุชื่อ';
+        const chips = DUTIES.map((d) => el('button', { type: 'button', class: 'ef-pill is-sm', 'aria-pressed': String(a.duty === d), onclick: () => { a.duty = d; box.value = d; mark(); } }, d));
+        const mark = () => chips.forEach((c) => c.setAttribute('aria-pressed', String(c.textContent === a.duty)));
+        const box = el('input', { maxlength: '120', value: a.duty, placeholder: 'หน้าที่ เช่น ช่างภาพ', 'aria-label': `หน้าที่ของ ${name}`, 'data-duty': a.id, class: 'ef-field h-11 min-w-0 rounded-xl px-3 text-[14px]', oninput: (e) => { a.duty = e.target.value; mark(); } });
         return el('li', { class: 'grid gap-2 rounded-2xl bg-surface2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-center' },
           el('span', { class: 'text-[14px] font-medium' }, name),
-          el('input', { maxlength: '120', value: a.duty, placeholder: 'หน้าที่ เช่น ช่างภาพ', 'aria-label': `หน้าที่ของ ${name}`, 'data-duty': a.id, class: 'ef-field h-11 min-w-0 rounded-xl px-3 text-[14px]', oninput: (e) => { a.duty = e.target.value; } }),
-          el('button', { type: 'button', class: 'press t-quick h-11 rounded-xl px-3 text-[14px] font-medium text-brand', 'aria-label': `เอา ${name} ออก`, onclick: () => { chosen = chosen.filter((x) => x !== a); paint(); find(); } }, 'เอาออก'));
+          box,
+          el('button', { type: 'button', class: 'press t-quick h-11 rounded-xl px-3 text-[14px] font-medium text-brand', 'aria-label': `เอาออก ${name}`, onclick: () => { chosen = chosen.filter((x) => x !== a); paint(); find(); } }, 'เอาออก'),
+          el('div', { class: 'flex flex-wrap gap-1.5 sm:col-span-3', role: 'group', 'aria-label': `หน้าที่ที่ใช้บ่อย สำหรับ ${name}` }, ...chips),
+          el('p', { class: 'ef-busy rounded-xl px-3 py-1.5 text-[13px] font-medium leading-[1.6] sm:col-span-3', 'data-busy': a.id, 'aria-live': 'polite' }));
       }));
+      paintBusy();
     }
     async function find() {
       try {
         const { items } = await window.api(`/calendar/people?q=${encodeURIComponent($(search).value.trim())}`);
         const left = items.filter((p) => !chosen.some((a) => a.id === p.id)).slice(0, 6);
+        shown = left;
         $(found).replaceChildren(...left.map((p) => el('li', {}, el('button', {
           type: 'button', class: 'hover-fill press t-quick flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-[14px]',
           onclick: () => {
@@ -437,13 +478,20 @@
             find();
             $(`[data-duty="${p.id}"]`)?.focus();
           },
-        }, el('span', { class: 'min-w-0 truncate font-medium' }, p.name || p.email || 'ไม่ระบุชื่อ'), el('span', { class: 'shrink-0 text-[13px] text-ink2' }, ROLES[p.role] || 'นักศึกษา')))));
+        }, el('span', { class: 'min-w-0 truncate font-medium' }, p.name || p.email || 'ไม่ระบุชื่อ'),
+        el('span', { class: 'flex shrink-0 items-center gap-2' },
+          el('span', { class: 'ef-busy rounded-full px-2 text-[12px] font-semibold leading-[1.7]', 'data-busy': p.id, hidden: '' }, 'ติดงาน'),
+          el('span', { class: 'text-[13px] text-ink2' }, ROLES[p.role] || 'นักศึกษา'))))));
+        paintBusy();
+        check();
       } catch (err) { onError(err.message); }
     }
     $(search).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 250); });
     return {
-      set(people) { chosen = people.map((a) => ({ ...a })); $(search).value = ''; paint(); find(); },
+      set(people) { chosen = people.map((a) => ({ ...a })); $(search).value = ''; busy = new Map(); paint(); find(); },
       get: () => chosen.map((a) => ({ userId: a.id, duty: a.duty })),
+      // After the time changes
+      recheck() { clearTimeout(again); again = setTimeout(check, 300); },
     };
   }
 
@@ -558,7 +606,8 @@
     if (ready) return;
     ready = true;
     document.body.insertAdjacentHTML('beforeend', HTML);
-    who = picker({ list: '#chosen', search: '#fWho', found: '#whoList', onError: (text) => showError('assignees', text) });
+    const when = () => { const d = collect(); return { startAt: d.startAt, endAt: d.endAt, except: opts.event?.id }; };
+    who = picker({ list: '#chosen', search: '#fWho', found: '#whoList', onError: (text) => showError('assignees', text), when });
     $('#evForm').addEventListener('submit', save);
     $('#evForm').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#evForm').requestSubmit(); } });
     $('#evForm').addEventListener('input', paintFolds);
