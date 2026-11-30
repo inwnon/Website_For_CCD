@@ -110,6 +110,23 @@ describe('creating and changing events', () => {
     await put({ ...moved, location: 'ห้องประชุมใหม่', endAt: (await pr.call('GET', `/api/calendar/events/${e.id}`)).body.event.endAt, description: 'แก้รายละเอียด' });
     assert.equal(await changed(), 3, 'other fields: no notice');
   });
+  test('an event already over tells nobody; one still running or moved ahead does', async () => {
+    const past = { startAt: later(-26), endAt: later(-24) };
+    const e = await create({ ...past, assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
+    const mails = async () => (await one('select count(*)::int n from email_outbox where ref = $1', [e.id])).n;
+    const put = async (body) => assert.equal((await pr.call('PUT', `/api/calendar/events/${e.id}`, event(body))).status, 200);
+    await put({ startAt: later(-50), endAt: later(-48), location: 'ที่อื่น', assignees: [{ userId: ids.pr, duty: 'หัวหน้างาน' }] });
+    assert.deepEqual(await notes(student, e.id), [], 'not assigned, removed or moved');
+    assert.deepEqual(await notes(pr, e.id), []);
+    assert.equal(await mails(), 0);
+    await put({ startAt: later(24 * 3), endAt: later(24 * 3 + 2), assignees: [{ userId: ids.pr, duty: 'หัวหน้างาน' }] });
+    assert.deepEqual((await notes(pr, e.id)).map((n) => n.kind), ['event.changed'], 'moved ahead: told');
+    const now = await create({ startAt: later(-1), endAt: later(1), assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
+    assert.deepEqual((await notes(student, now.id)).map((n) => n.kind), ['event.assigned'], 'still running: told');
+    const over = await create({ ...past, assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
+    assert.equal((await pr.call('POST', `/api/calendar/events/${over.id}/cancel`, {})).status, 200);
+    assert.deepEqual(await notes(student, over.id), []);
+  });
   test('cancelling keeps the row, tells the people assigned, and it cannot be edited', async () => {
     const e = await create({ assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
     assert.equal((await secretary.call('POST', `/api/calendar/events/${e.id}/cancel`, {})).status, 403);
