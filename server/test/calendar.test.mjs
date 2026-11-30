@@ -220,6 +220,21 @@ describe('public calendar', () => {
     const all = JSON.stringify(r.body);
     for (const hidden of [closed.title, dropped.title, NOTE, 'ช่างภาพ', 'รายละเอียดทดสอบ']) assert.ok(!all.includes(hidden), hidden);
   });
+  test('span: the first and last day of what the viewer sees, and nothing else', async () => {
+    const day = '2099-06-01', open = '2099-07-01';
+    const span = async (who) => (await who.call('GET', '/api/calendar/span')).body;
+    const fields = { title: 'งานภายในปลายทางทดสอบ', startAt: `${day}T09:00:00+07:00`, endAt: '2099-06-02T00:00:00+07:00' };
+    const work = await create(fields);
+    assert.deepEqual(Object.keys(await span(anon)).sort(), ['first', 'last']);
+    assert.equal((await span(pr)).last, day, 'an event ending at midnight ends on its own day');
+    for (const who of [anon, external, student]) assert.ok(!((await span(who)).last >= day), 'internal dates stay with those who see the event');
+    assert.equal((await pr.call('PUT', `/api/calendar/events/${work.id}`, event({ ...fields, assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] }))).status, 200);
+    assert.equal((await span(student)).last, day, 'a student: the events they are on');
+    const pub = await create({ title: 'กิจกรรมสาธารณะปลายทางทดสอบ', visibility: 'public', startAt: `${open}T09:00:00+07:00`, endAt: `${open}T12:00:00+07:00` });
+    assert.equal((await span(anon)).last, open);
+    for (const e of [work, pub]) await pr.call('POST', `/api/calendar/events/${e.id}/cancel`, {});
+    assert.ok(!((await span(pr)).last >= day), 'cancelled events do not count');
+  });
 });
 
 describe('แบนเนอร์กำหนดการ', () => {

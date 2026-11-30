@@ -197,7 +197,7 @@
       .js .reveal { opacity: 1; transform: none; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/app.css?v=e2e77d22ad">
+  <link rel="stylesheet" href="/assets/app.css?v=27490fb9cf">
 </head>
 
 <body class="min-h-screen">
@@ -454,6 +454,7 @@
               <li id="calLegendOpen" class="flex items-center gap-2" hidden><span class="h-2 w-2 rounded-[2px] bg-gold" aria-hidden="true"></span>กิจกรรมสาธารณะ</li>
               <li id="calLegendWork" class="flex items-center gap-2" hidden><span class="h-2 w-2 rotate-45 bg-brand" aria-hidden="true"></span>งานภายใน</li>
             </ul>
+            <p id="calError" class="px-4 pb-3 text-[14px] font-medium text-brand sm:px-5" role="status" hidden>โหลดข้อมูลปฏิทินบางส่วนไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</p>
             <div id="dayEvents" class="grid gap-2 px-4 pb-4 sm:px-5" aria-live="polite" hidden></div>
           </div>
         </div>
@@ -831,96 +832,140 @@
 
     // ---- Archive: one calendar, month by month ----
     const MONTHS_LONG = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-    const archive = { data: null, month: null, events: {}, earliest: null, latest: null, lookedAhead: false };
+    // year/month: the month on screen; want: the month asked for last (the arrows step from it while it loads).
+    // list/events: that month's events, and the same by day; cache: months fetched (by 'YYYY-MM'); news: counts by year
+    const archive = { year: 0, month: 0, want: null, seq: 0, list: [], events: {}, cache: new Map(), news: new Map(), newsData: null, newsFirst: null, span: {}, today: '', day: null };
     // Events on the same calendar: the public feed for everyone, and for people with the calendar module their work too
-    // (the server decides which). Nobody else calls that route, so nothing internal reaches their browser. If this fails, the news still works.
-    const bkkDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(d));
-    const bkkTime = (d) => new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }).format(new Date(d));
+    // (the server decides which). Nobody else calls that route, so nothing internal reaches their browser. If one part fails, the rest still shows.
+    const fmtBkkDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' });
+    const fmtBkkTime = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
+    const fmtBkkShort = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
+    const bkkDay = (d) => fmtBkkDay.format(new Date(d));
+    const bkkTime = (d) => fmtBkkTime.format(new Date(d));
+    const bkkShort = (d) => fmtBkkShort.format(new Date(d));
     const nextDay = (d) => new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+    // An event ending at midnight ends on the day before, as the server's date ranges
+    const lastDay = (e) => bkkDay(Date.parse(e.endAt) - 1);
+    const midnight = (d) => bkkTime(d) === '00:00';
     const isWork = (e) => !!e.id && e.visibility !== 'public';
+    const ym = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+    const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
     const MAX_CHIPS = 3;
     const make = (tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text != null) x.textContent = text; return x; };
-    async function eventsOf(year) {
-      const q = `from=${year}-01-01&to=${year}-12-31`;
-      const same = (a, b) => a.title === b.title && a.startAt === b.startAt;
-      try {
-        const open = (await api(`/calendar/public?${q}`)).items;
-        if (!me.modules?.includes('calendar')) return open;
-        const work = (await api(`/calendar/events?${q}`)).items.filter((e) => e.status !== 'cancelled');
-        return [...work, ...open.filter((e) => !work.some((w) => same(e, w)))];
-      } catch (e) { return []; }
+    // One month's events in time order. A part that fails is left out and reported, and the month is asked for again next time.
+    async function eventsOf(y, m) {
+      const key = ym(y, m);
+      if (archive.cache.has(key)) return { list: archive.cache.get(key), failed: false };
+      const q = `from=${key}-01&to=${key}-${daysIn(y, m)}`;
+      const [open, mine] = await Promise.allSettled([api(`/calendar/public?${q}`), me.modules?.includes('calendar') ? api(`/calendar/events?${q}`) : null]);
+      const work = mine.status === 'fulfilled' && mine.value ? mine.value.items.filter((e) => e.status !== 'cancelled') : [];
+      const pub = open.status === 'fulfilled' ? open.value.items : [];
+      const same = (a, b) => a.title === b.title && a.startAt === b.startAt && a.endAt === b.endAt && (a.location ?? '') === (b.location ?? '');
+      const list = [...work, ...pub.filter((e) => !work.some((w) => same(e, w)))].sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+      const failed = open.status === 'rejected' || mine.status === 'rejected';
+      if (!failed) archive.cache.set(key, list);
+      return { list, failed };
     }
+    // News counts for the PR team while shown, a year at a time; nobody else downloads them
+    async function newsOf(y) {
+      if (!showNews()) return { data: null, failed: false };
+      if (archive.news.has(y)) return { data: archive.news.get(y), failed: false };
+      try {
+        const data = await api(`/news/archive?year=${y}`);
+        archive.news.set(y, data);
+        archive.newsFirst = data.first;
+        return { data, failed: false };
+      } catch (e) { return { data: null, failed: true }; }
+    }
+    const newsNow = () => (showNews() && archive.newsData) || null;
     function eventDays(list) {
       const days = {};
       for (const e of list) {
-        const last = bkkDay(e.endAt);
+        const last = lastDay(e);
         for (let d = bkkDay(e.startAt); d <= last; d = nextDay(d)) (days[d] ||= []).push(e);
       }
       return days;
     }
-    // How many events touch a month of the shown year ('11'), each counted once
-    function eventsInMonth(mm) {
-      const prefix = `${archive.data.year}-${mm}`;
-      return new Set(Object.keys(archive.events).filter((d) => d.startsWith(prefix)).flatMap((d) => archive.events[d])).size;
-    }
-    // The arrows stop at the first story or event, and at this month or the last event after it
-    function noteDays(days) {
-      const keys = Object.keys(days).sort();
-      if (!keys.length) return;
-      if (!archive.earliest || keys[0] < archive.earliest) archive.earliest = keys[0];
-      if (!archive.latest || keys.at(-1) > archive.latest) archive.latest = keys.at(-1);
+    // The arrows stop at the first event (or story, when news is shown), and at this month or the last event after it
+    function bounds() {
+      const lo = [archive.span.first, showNews() ? archive.newsFirst : null, archive.today].filter(Boolean).sort()[0];
+      const hi = [archive.span.last, archive.today].filter(Boolean).sort().at(-1);
+      return [lo.slice(0, 7), hi.slice(0, 7)];
     }
     function paintArrows() {
-      const a = archive.data, now = `${a.year}-${String(archive.month).padStart(2, '0')}`;
-      const first = [a.first, archive.earliest, a.today].filter(Boolean).sort()[0].slice(0, 7);
-      const last = [archive.latest, a.today].filter(Boolean).sort().at(-1).slice(0, 7);
-      $('#calPrev').disabled = now <= first;
-      $('#calNext').disabled = now >= last;
+      const [lo, hi] = bounds(), now = ym(archive.year, archive.month);
+      $('#calPrev').disabled = now <= lo;
+      $('#calNext').disabled = now >= hi;
     }
-    async function stepMonth(n) {
-      const d = new Date(Date.UTC(archive.data.year, archive.month - 1 + n, 1));
-      const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+    function stepMonth(n) {
+      if (!archive.want) return; // before the calendar's first paint
+      const d = new Date(Date.UTC(archive.want[0], archive.want[1] - 1 + n, 1));
+      const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, [lo, hi] = bounds();
+      if (ym(y, m) < lo || ym(y, m) > hi) return;
       closeDay();
-      if (y !== archive.data.year) await loadArchive(y, m);
-      else { archive.month = m; paintCalendar(); }
+      show(y, m);
     }
-    async function loadArchive(year, month) {
-      try {
-        archive.data = await api('/news/archive' + (year ? `?year=${year}` : ''));
-      } catch (err) {
-        $('#calTitle').textContent = `โหลดปฏิทินไม่สำเร็จ: ${err.message}`;
-        return;
+    // A month goes on screen once its events (and news counts) are in, so the month shown never empties first; the newest request wins
+    async function show(y, m) {
+      const seq = ++archive.seq;
+      archive.want = [y, m];
+      $('#calendar').setAttribute('aria-busy', 'true');
+      const [ev, news] = await Promise.all([eventsOf(y, m), newsOf(y)]);
+      if (seq !== archive.seq) return;
+      $('#calendar').removeAttribute('aria-busy');
+      Object.assign(archive, { year: y, month: m, list: ev.list, events: eventDays(ev.list), newsData: news.data });
+      $('#calError').hidden = !ev.failed && !news.failed;
+      paintCalendar();
+    }
+    // The first and last day of the events this reader sees; without them the arrows go from 2020 to the end of next year
+    async function loadSpan() {
+      try { archive.span = await api('/calendar/span'); } catch (e) {
+        if (!archive.span.first) archive.span = { first: '2020-01-01', last: `${Number(archive.today.slice(0, 4)) + 1}-12-31` };
       }
-      const a = archive.data;
-      archive.events = {};
-      closeDay();
-      const [ty, tm] = a.today.split('-').map(Number);
-      // Open on this month when it is in the chosen year, else the year's last month with news
-      const withNews = Object.keys(a.months).map(Number);
-      archive.month = month || (a.year === ty ? tm : withNews.length ? Math.max(...withNews) : 1);
-      paintCalendar();
-      const [list, next] = await Promise.all([eventsOf(a.year), archive.lookedAhead ? null : eventsOf(ty + 1)]);
-      if (archive.data !== a) return;
-      archive.events = eventDays(list);
-      noteDays(archive.events);
-      if (next) { noteDays(eventDays(next)); archive.lookedAhead = true; }
-      paintCalendar();
     }
+    // Opens on this month (Bangkok time), whether or not there is news this year yet
+    async function loadArchive() {
+      archive.today = bkkDay(Date.now());
+      const [y, m] = archive.today.split('-').map(Number);
+      Object.assign(archive, { year: y, month: m, want: [y, m] });
+      paintCalendar();
+      await Promise.all([loadSpan(), show(y, m)]);
+      paintArrows();
+    }
+    // After a change: the months fetched are forgotten, and the arrows' ends asked for again
+    async function reload(y, m) {
+      archive.cache.clear();
+      await Promise.all([loadSpan(), show(y, m)]);
+      paintArrows();
+    }
+    // What a chip says about time on one day: the start on the first day, the end ("ถึง") on the last, else ทั้งวัน
+    function chipTime(e, day) {
+      if (midnight(e.startAt) && midnight(e.endAt)) return 'ทั้งวัน';
+      if (day === bkkDay(e.startAt)) return bkkTime(e.startAt);
+      return day === lastDay(e) && !midnight(e.endAt) ? `ถึง ${bkkTime(e.endAt)}` : 'ทั้งวัน';
+    }
+    // When, under the calendar: with the dates when the event spans days
+    function whenText(e) {
+      const allDay = midnight(e.startAt) && midnight(e.endAt);
+      if (bkkDay(e.startAt) === lastDay(e)) return allDay ? 'ทั้งวัน' : `${bkkTime(e.startAt)}–${bkkTime(e.endAt)} น.`;
+      if (allDay) return `${bkkShort(e.startAt)} – ${bkkShort(Date.parse(e.endAt) - 1)} ทั้งวัน`;
+      return `${bkkShort(e.startAt)} ${bkkTime(e.startAt)} – ${bkkShort(e.endAt)} ${bkkTime(e.endAt)} น.`;
+    }
+    const chipEvent = new WeakMap();
     function paintCalendar() {
-      const a = archive.data, y = a.year, m = archive.month;
+      const y = archive.year, m = archive.month, mm = String(m).padStart(2, '0');
       const label = `${MONTHS_LONG[m - 1]} ${y + 543}`;
-      const key = (d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const days = new Date(y, m, 0).getDate();
+      const key = (d) => `${y}-${mm}-${String(d).padStart(2, '0')}`;
+      const days = daysIn(y, m);
       $('#calTitle').textContent = label;
       $('#calendar').setAttribute('aria-label', `ข่าวและกิจกรรมรายวัน ${label}`);
-      const news = showNews();
-      $('#monthTotal').textContent = a.months[String(m).padStart(2, '0')] || 0;
+      const news = newsNow();
+      $('#monthTotal').textContent = news?.months[mm] || 0;
       $('#monthNewsBox').hidden = !news;
-      const inMonth = eventsInMonth(String(m).padStart(2, '0'));
+      const all = archive.list, inMonth = all.length;
       $('#monthEvents').textContent = inMonth;
       $('#monthEventsBox').hidden = !inMonth;
       $('#monthSep').hidden = !(news && inMonth);
-      const all = Object.values(archive.events).flat();
       $('#calLegend').hidden = !all.length && !news;
       $('#calLegendNews').hidden = !news;
       $('#calLegendOpen').hidden = !all.some((e) => !isWork(e));
@@ -937,9 +982,9 @@
       const cells = [];
       for (let i = 0; i < offset; i++) cells.push(faint(lastBefore - offset + 1 + i));
       for (let d = 1; d <= days; d++) {
-        const day = key(d), n = news ? a.days[day] || 0 : 0, list = archive.events[day] || [];
+        const day = key(d), n = news ? news.days[day] || 0 : 0, list = archive.events[day] || [];
         const work = list.filter(isWork).length, open = list.length - work;
-        const num = make('span', `${NUM} ${day === a.today ? 'bg-brand text-white dark:text-bg' : 'text-ink'}`, d);
+        const num = make('span', `${NUM} ${day === archive.today ? 'bg-brand text-white dark:text-bg' : 'text-ink'}`, d);
         const li = make('li', `${CELL} grid content-start gap-1`);
         if (!n && !list.length) {
           li.append(num);
@@ -959,15 +1004,13 @@
         btn.addEventListener('click', () => { if (list.length) openDay(day); else { closeDay(); showDay(day); } });
         li.append(btn);
         for (const e of list.slice(0, MAX_CHIPS)) {
-          const chip = make('button', `${CHIP} ${isWork(e) ? 'bg-red-soft text-brand' : 'bg-gold-soft text-gold'}`, `${bkkTime(e.startAt)} ${e.title}`);
+          const chip = make('button', `${CHIP} ${isWork(e) ? 'bg-red-soft text-brand' : 'bg-gold-soft text-gold'}`, `${chipTime(e, day)} ${e.title}`);
           chip.type = 'button';
           chip.title = e.title;
+          chip.dataset.day = day;
           chip.setAttribute('aria-pressed', 'false');
-          chip.addEventListener('click', () => {
-            $('#calendar').querySelectorAll('[aria-pressed="true"]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
-            chip.setAttribute('aria-pressed', 'true');
-            openDay(day, e);
-          });
+          chipEvent.set(chip, e);
+          chip.addEventListener('click', () => openDay(day, e));
           li.append(chip);
         }
         if (list.length > MAX_CHIPS) {
@@ -990,9 +1033,14 @@
       paintArrows();
     }
     // Under the calendar, as text nodes: one event, or all of a day's. Work opens on calendar.html; the news stays one click away.
-    function closeDay() { $('#dayEvents').hidden = true; archive.day = null; }
-    // Adding and editing here: the form loads on first use, so readers never download it. The server still checks every change.
-    const canWrite = () => ['pr', 'admin', 'secretary'].includes(me.user?.role);
+    // The chip of the one event open below shows pressed; none while a whole day, or nothing, is open
+    function pressChips(day, only) {
+      $('#calendar').querySelectorAll('[aria-pressed]').forEach((x) => x.setAttribute('aria-pressed', String(!!only && x.dataset.day === day && chipEvent.get(x) === only)));
+    }
+    function closeDay() { $('#dayEvents').hidden = true; archive.day = null; pressChips(); }
+    // Adding and editing here: the form loads on first use, so readers never download it. The server still checks every change
+    // (a secretary outside the university's domains has no calendar module, so no button either).
+    const canWrite = () => !!me.modules?.includes('calendar') && ['pr', 'admin', 'secretary'].includes(me.user?.role);
     const showNote = () => ['pr', 'admin'].includes(me.user?.role);
     // News on the calendar is for the PR team only, and each of them can switch it off on this device
     const newsTeam = () => ['pr', 'admin'].includes(me.user?.role);
@@ -1004,6 +1052,7 @@
       try { localStorage.setItem('calNews', newsOn ? 'on' : 'off'); } catch (e) {}
       closeDay();
       paintCalendar();
+      if (newsOn) show(...archive.want); // the year's counts, if not in yet
     });
     let formLoading = null;
     function eventForm() {
@@ -1014,22 +1063,24 @@
     const formFailed = (err) => { $('#dayEvents').replaceChildren(make('p', 'text-[14px] font-medium text-brand', err.message)); $('#dayEvents').hidden = false; };
     async function afterSave(event) {
       const day = bkkDay(event.startAt), [y, m] = day.split('-').map(Number);
-      await loadArchive(y, m);
+      await reload(y, m);
+      if (archive.year !== y || archive.month !== m) return; // the reader moved on meanwhile
       const e = (archive.events[day] || []).find((x) => x.id === event.id);
       if (e) openDay(day, e);
     }
     const editEvent = (event, day) => eventForm().then((f) => f.open({ event, day, showNote: showNote(), onSaved: afterSave })).catch(formFailed);
-    const cancelEvent = (event) => eventForm().then((f) => f.cancel({ event, onDone: () => loadArchive(archive.data.year, archive.month) })).catch(formFailed);
+    const cancelEvent = (event) => eventForm().then((f) => f.cancel({ event, onDone: () => reload(...archive.want) })).catch(formFailed);
     function openDay(day, only) {
       archive.day = day;
+      pressChips(day, only);
       const [y, m, d] = day.split('-').map(Number);
-      const n = showNews() ? archive.data.days[day] || 0 : 0;
+      const news = newsNow(), n = news ? news.days[day] || 0 : 0;
       const list = make('ul', 'grid gap-2');
-      for (const e of only ? [only] : archive.events[day]) {
+      for (const e of only ? [only] : archive.events[day] || []) {
         const row = make(e.id ? 'a' : 'div', `block rounded-2xl bg-surface2 px-4 py-3 ${e.id ? 'press t-quick hover:-translate-y-0.5' : ''}`);
         if (e.id) row.href = `calendar.html?id=${encodeURIComponent(e.id)}`;
         row.append(make('span', 'block font-display text-[16px] font-semibold leading-[1.5]', e.title));
-        row.append(make('span', 'block text-[14px] text-ink2', [`${bkkTime(e.startAt)}–${bkkTime(e.endAt)} น.`, e.location].filter(Boolean).join(' · ')));
+        row.append(make('span', 'block text-[14px] text-ink2', [whenText(e), e.location].filter(Boolean).join(' · ')));
         if (e.description) row.append(make('span', 'mt-1 block whitespace-pre-line text-[14px]', e.description));
         if (isWork(e)) row.append(make('span', 'mt-1 inline-block rounded-full bg-red-soft px-2.5 text-[12px] font-semibold leading-[1.7] text-brand', 'งานภายใน'));
         const li = make('li', 'grid gap-2');
@@ -1067,8 +1118,8 @@
     $('#calNext').addEventListener('click', () => stepMonth(1));
     // A new event starts on the day in view, else today, else the first of the month shown
     $('#calNew').addEventListener('click', () => {
-      const a = archive.data, month = `${a.year}-${String(archive.month).padStart(2, '0')}`;
-      editEvent(null, archive.day || (a.today.startsWith(month) ? a.today : `${month}-01`));
+      const month = ym(archive.year, archive.month);
+      editEvent(null, archive.day || (archive.today.startsWith(month) ? archive.today : `${month}-01`));
     });
 
     // ---- Theme toggle ----
