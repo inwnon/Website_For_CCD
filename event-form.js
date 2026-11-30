@@ -79,6 +79,12 @@
     .ef-vis input { width: 20px; height: 20px; margin-top: 3px; accent-color: rgb(var(--purple)); }
     .ef-vis b { font-weight: 600; }
     .ef-vis small { grid-column: 2; font-size: 13px; line-height: 1.6; color: rgb(var(--ink-2)); }
+    .ef-cbx { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20; max-height: 240px; overflow-y: auto; padding: 6px; border: 1px solid rgb(var(--line)); border-radius: 16px; background: rgb(var(--shell)); box-shadow: var(--shadow-float); }
+    .ef-cbx li { display: flex; align-items: center; min-height: 40px; padding: 2px 12px; border-radius: 10px; font-size: 14px; line-height: 1.6; cursor: pointer; }
+    .ef-cbx li:hover, .ef-cbx li.is-active { background: rgb(var(--surface-2)); }
+    .ef-cbx li.is-active { box-shadow: inset 0 0 0 2px rgb(var(--focus)); }
+    .ef-cbx li:active { opacity: .7; }
+    .ef-cbx li[aria-selected="true"] { color: rgb(var(--purple)); font-weight: 600; }
     .ef-kbd { border: 1px solid rgb(var(--line-strong)); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; font-family: inherit; font-size: 12px; }
     @media (prefers-reduced-motion: reduce) {
       .ef-full[open] { animation: none; }
@@ -89,6 +95,7 @@
   const ERROR = 'text-[14px] font-medium text-brand';
   const STAR = '<span class="text-brand">*</span>';
   const MINI = 'text-[13px] font-semibold text-ink2';
+  const TIME_BOX = (list) => `type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${list}" autocomplete="off" spellcheck="false" inputmode="decimal" maxlength="8" class="ef-field ef-sel h-12 w-full rounded-2xl pl-4 pr-10 text-[15px]"`;
   const CHEV = '<svg class="ef-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   // Save sits in the header, so it is always in view; the parts used less often are folded and say what is inside
   const HTML = `
@@ -116,9 +123,10 @@
           <div id="fWhen" class="ef-when">
             <div class="ef-a-date grid min-w-0 gap-1"><label for="fDate" class="${MINI}">วันที่</label><input id="fDate" type="date" class="ef-field h-12 w-full rounded-2xl px-4 text-[15px]" aria-describedby="startErr"></div>
             <div class="ef-a-edate grid min-w-0 gap-1" hidden><label for="fEndDate" class="${MINI}">ถึงวันที่</label><input id="fEndDate" type="date" class="ef-field h-12 w-full rounded-2xl px-4 text-[15px]" aria-describedby="endErr"></div>
-            <div class="ef-a-start grid min-w-0 gap-1"><label for="fStart" class="${MINI}">เริ่ม</label><select id="fStart" class="ef-field ef-sel h-12 w-full rounded-2xl pl-4 pr-10 text-[15px]" aria-describedby="startErr"></select></div>
-            <div class="ef-a-end grid min-w-0 gap-1"><label for="fEnd" class="${MINI}">สิ้นสุด</label><select id="fEnd" class="ef-field ef-sel h-12 w-full rounded-2xl pl-4 pr-10 text-[15px]" aria-describedby="endErr"></select></div>
+            <div class="ef-a-start grid min-w-0 gap-1"><label id="fStartLabel" for="fStart" class="${MINI}">เริ่ม</label><div class="relative"><input id="fStart" ${TIME_BOX('fStartList')} aria-describedby="startErr timeHint"><ul id="fStartList" role="listbox" aria-labelledby="fStartLabel" class="ef-cbx scroll-thin" hidden></ul></div></div>
+            <div class="ef-a-end grid min-w-0 gap-1"><label id="fEndLabel" for="fEnd" class="${MINI}">สิ้นสุด</label><div class="relative"><input id="fEnd" ${TIME_BOX('fEndList')} aria-describedby="endErr timeHint"><ul id="fEndList" role="listbox" aria-labelledby="fEndLabel" class="ef-cbx scroll-thin" hidden></ul></div></div>
           </div>
+          <p id="timeHint" class="-mt-1 text-[13px] text-ink2">เวลาพิมพ์เองได้ เช่น 9.15 หรือ 1330 หรือกดเลือกจากรายการ</p>
           <p id="startErr" data-err="startAt" class="${ERROR}" hidden></p>
           <p id="endErr" data-err="endAt" class="${ERROR}" hidden></p>
           <div id="fPills" class="flex flex-wrap gap-1.5" role="group" aria-label="ตั้งเวลาด่วน"></div>
@@ -238,10 +246,10 @@
     { label: '30 นาที', add: 30 }, { label: '1 ชม.', add: 60 }, { label: '2 ชม.', add: 120 },
     { label: 'ช่วงเช้า 08:30–12:00', from: 510, to: 720 }, { label: 'ช่วงบ่าย 13:00–16:30', from: 780, to: 990 }, { label: 'เวลาราชการ 08:30–16:30', from: 510, to: 990 },
   ];
-  let extra = [], length = 60, lastDate = '';
-  // An event saved at an odd time (09:15) keeps it: those times are offered too
-  const times = (from, to) => {
-    const all = new Set([...extra, LAST]);
+  let length = 60, lastDate = '';
+  // The 30-minute list, plus the time a box holds when it is off the list (09:15 typed, or saved earlier)
+  const times = (from, to, keep) => {
+    const all = new Set([keep, LAST]);
     for (let m = 0; m < 1440; m += STEP) all.add(m);
     return [...all].filter((m) => m >= from && m <= to).sort((a, b) => a - b);
   };
@@ -255,22 +263,97 @@
     if (next < 8 * 60) return { date: today, start: 9 * 60, end: 10 * 60 };
     return { date: today, start: next, end: next + 60 };
   }
-  function fill(sel, values, label, value) {
-    $(sel).replaceChildren(...values.map((m) => el('option', { value: String(m) }, label(m))));
-    $(sel).value = String(value);
+  // 9 · 9.15 · 9:15 · 915 · 0915 · 13.30 น. → minutes; anything else → null
+  function parseTime(text) {
+    const t = text.trim().replace(/[.,:\sน]+/g, ':').replace(/^:|:$/g, '');
+    const m = /^(\d{1,2})(?::(\d{1,2}))?$/.exec(t) || /^(\d{1,2})(\d{2})$/.exec(t);
+    if (!m) return null;
+    const h = Number(m[1]), mm = Number(m[2] || 0);
+    return h < 24 && mm < 60 ? h * 60 + mm : null;
   }
+  // Time combobox: type a time or pick one from the list (WAI-ARIA combobox with a listbox popup)
+  function timeBox(input, list, errKey, check, onPick) {
+    let values = [], label = hhmm, value = 0, active = -1, typed = false;
+    const isOpen = () => !list.hidden;
+    function paint() {
+      list.replaceChildren(...values.map((m, i) => el('li', {
+        id: `${list.id}-${m}`, role: 'option', 'aria-selected': String(m === value), class: i === active ? 'is-active' : '',
+        onmousedown: (e) => e.preventDefault(), onclick: () => pick(m),
+      }, label(m))));
+      if (active < 0) return input.removeAttribute('aria-activedescendant');
+      input.setAttribute('aria-activedescendant', `${list.id}-${values[active]}`);
+      list.children[active]?.scrollIntoView({ block: 'nearest' });
+    }
+    function open() {
+      if (isOpen()) return;
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      active = Math.max(0, values.findIndex((m) => m >= value));
+      paint();
+    }
+    function close() {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      active = -1;
+      typed = false;
+    }
+    const show = () => { input.value = hhmm(value); };
+    function pick(m) {
+      close();
+      const problem = m == null ? 'พิมพ์เวลาแบบ 9.15 หรือ 13:30' : check(m);
+      if (problem) { show(); showError(errKey, problem); input.setAttribute('aria-invalid', 'true'); return; }
+      $(`#evForm [data-err="${errKey}"]`).hidden = true;
+      input.removeAttribute('aria-invalid');
+      value = m;
+      show();
+      onPick(m);
+    }
+    input.addEventListener('click', () => (isOpen() ? close() : open()));
+    input.addEventListener('input', () => {
+      open();
+      typed = true;
+      const m = parseTime(input.value);
+      if (m != null) { active = values.findIndex((v) => v >= m); paint(); }
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen()) return open();
+        typed = false;
+        active = Math.min(values.length - 1, Math.max(0, active + (e.key === 'ArrowDown' ? 1 : -1)));
+        paint();
+      } else if (e.key === 'Enter') {
+        // Ctrl+Enter goes on to save, with what was typed
+        if (!e.ctrlKey && !e.metaKey) e.preventDefault();
+        if (typed || !isOpen()) pick(input.value.trim() === hhmm(value) ? value : parseTime(input.value));
+        else pick(values[active]);
+      } else if (e.key === 'Escape' && isOpen()) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+        show();
+      }
+    });
+    input.addEventListener('blur', () => { if (input.value.trim() !== hhmm(value)) pick(parseTime(input.value)); else close(); });
+    return {
+      set(list2, label2, current) { values = list2; label = label2; value = current; show(); if (isOpen()) paint(); },
+      get: () => value,
+    };
+  }
+  let startBox, endBox;
   function paintTimes(start, end) {
     const multi = $('#fMulti').checked;
-    fill('#fStart', times(0, LAST - 1), hhmm, start);
-    const ends = times(multi ? 0 : start + 1, LAST);
-    fill('#fEnd', ends, multi ? hhmm : (m) => `${hhmm(m)} (${span(m - start)})`, ends.includes(end) ? end : (ends.find((m) => m >= end) ?? ends[ends.length - 1]));
+    startBox.set(times(0, LAST - 1, start), hhmm, start);
+    const ends = times(multi ? 0 : start + 1, LAST, end);
+    endBox.set(ends, multi ? hhmm : (m) => `${hhmm(m)} (${span(m - start)})`, ends.includes(end) ? end : (ends.find((m) => m >= end) ?? ends[ends.length - 1]));
   }
   const svgIcon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const [k, v] of Object.entries({ width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'aria-hidden': 'true', class: 'mt-[5px] shrink-0' })) s.setAttribute(k, String(v)); s.innerHTML = d; return s; };
   function paintWhen() {
     const multi = $('#fMulti').checked;
     const date = $('#fDate').value;
     const endDate = multi ? $('#fEndDate').value : date;
-    const start = Number($('#fStart').value), end = Number($('#fEnd').value);
+    const start = startBox.get(), end = endBox.get();
     $('#fWhen').classList.toggle('is-multi', multi);
     $('#fWhen .ef-a-edate').hidden = !multi;
     $('#fPills').hidden = multi;
@@ -304,7 +387,7 @@
     const at = (day, m) => (day ? `${day}T${hhmm(m)}:00+07:00` : null);
     return {
       title: $('#fTitle').value, type: $('[name="evType"]:checked')?.value ?? '', location: $('#fLocation').value,
-      startAt: at(date, Number($('#fStart').value)), endAt: at($('#fMulti').checked ? $('#fEndDate').value : date, Number($('#fEnd').value)),
+      startAt: at(date, startBox.get()), endAt: at($('#fMulti').checked ? $('#fEndDate').value : date, endBox.get()),
       visibility: $('[name="visibility"]:checked').value, description: $('#fDescription').value, internalNote: $('#fNote').value,
       assignees: who.get(),
     };
@@ -485,12 +568,15 @@
     $('#evDropKeep').addEventListener('click', () => $('#evDropDlg').close());
     $('#evDropGo').addEventListener('click', () => { $('#evDropDlg').close(); $('#evDlg').close(); });
     // The end keeps the same length when the start moves; a new day moves the end day with it
-    $('#fStart').addEventListener('change', () => {
-      const start = Number($('#fStart').value);
-      paintTimes(start, $('#fMulti').checked ? Number($('#fEnd').value) : Math.min(start + length, LAST));
+    startBox = timeBox($('#fStart'), $('#fStartList'), 'startAt', (m) => (m >= LAST ? 'เวลาเริ่มต้องก่อน 23:59' : ''), (start) => {
+      paintTimes(start, $('#fMulti').checked ? endBox.get() : Math.min(start + length, LAST));
       paintWhen();
     });
-    $('#fEnd').addEventListener('change', () => { if (!$('#fMulti').checked) length = Number($('#fEnd').value) - Number($('#fStart').value); paintWhen(); });
+    endBox = timeBox($('#fEnd'), $('#fEndList'), 'endAt', (m) => (!$('#fMulti').checked && m <= startBox.get() ? 'เวลาสิ้นสุดต้องหลังเวลาเริ่ม' : ''), (end) => {
+      if (!$('#fMulti').checked) length = end - startBox.get();
+      paintTimes(startBox.get(), end);
+      paintWhen();
+    });
     $('#fDate').addEventListener('change', () => {
       const date = $('#fDate').value;
       if (!date) { $('#fDate').value = lastDate; return; }
@@ -504,7 +590,7 @@
       paintWhen();
     });
     $('#fMulti').addEventListener('change', () => {
-      const start = Number($('#fStart').value), end = Number($('#fEnd').value);
+      const start = startBox.get(), end = endBox.get();
       $('#fEndDate').min = plusDays($('#fDate').value, 1);
       $('#fEndDate').value = $('#fEndDate').min;
       paintTimes(start, $('#fMulti').checked ? end : Math.min(start + length, LAST));
@@ -531,7 +617,6 @@
       slot = { date: a.slice(0, 10), endDate: b.slice(0, 10), start: mins(a.slice(11)), end: mins(b.slice(11)) };
     } else slot = slotFor(o.day);
     slot.endDate ||= slot.date;
-    extra = [slot.start, slot.end].filter((m) => m % STEP && m !== LAST);
     const multi = slot.endDate > slot.date;
     $('#fMulti').checked = multi;
     $('#fDate').value = slot.date;
