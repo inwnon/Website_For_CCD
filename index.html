@@ -847,6 +847,9 @@
     // An event ending at midnight ends on the day before, as the server's date ranges
     const lastDay = (e) => bkkDay(Date.parse(e.endAt) - 1);
     const midnight = (d) => bkkTime(d) === '00:00';
+    // ทั้งวัน: office hours 08:30–16:30 (the form's quick button), or midnight to midnight (older or imported events)
+    const workDay = (e) => bkkTime(e.startAt) === '08:30' && bkkTime(e.endAt) === '16:30';
+    const allDay = (e) => workDay(e) || (midnight(e.startAt) && midnight(e.endAt));
     const isWork = (e) => !!e.id && e.visibility !== 'public';
     const ym = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
     const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -940,15 +943,15 @@
     }
     // What a chip says about time on one day: the start on the first day, the end ("ถึง") on the last, else ทั้งวัน
     function chipTime(e, day) {
-      if (midnight(e.startAt) && midnight(e.endAt)) return 'ทั้งวัน';
+      if (allDay(e)) return 'ทั้งวัน';
       if (day === bkkDay(e.startAt)) return bkkTime(e.startAt);
       return day === lastDay(e) && !midnight(e.endAt) ? `ถึง ${bkkTime(e.endAt)}` : 'ทั้งวัน';
     }
     // When, under the calendar: with the dates when the event spans days
     function whenText(e) {
-      const allDay = midnight(e.startAt) && midnight(e.endAt);
-      if (bkkDay(e.startAt) === lastDay(e)) return allDay ? 'ทั้งวัน' : `${bkkTime(e.startAt)}–${bkkTime(e.endAt)} น.`;
-      if (allDay) return `${bkkShort(e.startAt)} – ${bkkShort(Date.parse(e.endAt) - 1)} ทั้งวัน`;
+      const whole = workDay(e) ? 'ทั้งวัน (08:30–16:30 น.)' : 'ทั้งวัน';
+      if (bkkDay(e.startAt) === lastDay(e)) return allDay(e) ? whole : `${bkkTime(e.startAt)}–${bkkTime(e.endAt)} น.`;
+      if (allDay(e)) return `${bkkShort(e.startAt)} – ${bkkShort(Date.parse(e.endAt) - 1)} ${whole}`;
       return `${bkkShort(e.startAt)} ${bkkTime(e.startAt)} – ${bkkShort(e.endAt)} ${bkkTime(e.endAt)} น.`;
     }
     const chipEvent = new WeakMap();
