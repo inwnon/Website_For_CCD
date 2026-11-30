@@ -53,6 +53,36 @@ describe('import (นำเข้าข่าวย้อนหลัง)', () =
     assert.ok(feb30.body.details.date);
   });
 
+  // ลิงก์ต้นฉบับ is shown as a link on pr-news.html: a javascript: link would run in the PR team's session
+  test('source link: only web links are kept', async () => {
+    const VIDEO = { ...IMPORT, kind: 'video', title: 'ทดสอบลิงก์ต้นฉบับ', videoUrl: 'https://www.youtube.com/watch?v=abcdefghijk', confirmDuplicate: true };
+    const source = async (sourceUrl) => {
+      const r = await pr.call('POST', '/api/pr/import', form({ ...VIDEO, sourceUrl }));
+      assert.equal(r.status, 201, JSON.stringify(r.body));
+      return (await pr.call('GET', `/api/pr/news/${r.body.news.id}`)).body.story.sourceUrl;
+    };
+    assert.equal(await source('javascript:alert(document.domain)'), null);
+    assert.equal(await source(' data:text/html,<script>alert(1)</script>'), null);
+    assert.equal(await source('https://www.sru.ac.th/news/123'), 'https://www.sru.ac.th/news/123');
+  });
+
+  test('a withdrawn internal story tells an outsider nothing: no title, no reason', async () => {
+    const title = 'ทดสอบข่าวภายในที่ถูกถอน';
+    const reason = 'เหตุผลภายในที่ไม่ควรเผยแพร่';
+    const r = await pr.call('POST', '/api/pr/import', form({ ...IMPORT, kind: 'video', title, audience: ['staff'], videoUrl: 'https://www.youtube.com/watch?v=abcdefghijk', confirmDuplicate: true }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const sid = r.body.news.id;
+    assert.equal((await pr.call('POST', `/api/pr/news/${sid}/withdraw`, { reason })).status, 200);
+    const outsider = await anon.call('GET', `/api/news/${sid}`);
+    assert.equal(outsider.status, 401);
+    assert.ok(outsider.body.details.locked);
+    assert.ok(!JSON.stringify(outsider.body).includes(title) && !JSON.stringify(outsider.body).includes(reason), JSON.stringify(outsider.body));
+    // A reader of the story's audience still learns why it is gone
+    const reader = await staff.call('GET', `/api/news/${sid}`);
+    assert.equal(reader.status, 410);
+    assert.equal(reader.body.details.reason, reason);
+  });
+
   test('imports at the original date, live at once, no submission', async () => {
     // Seed stories keep the dates of the day they were seeded, so one of them may come near this date: confirmed here,
     // the warning itself is checked below

@@ -248,7 +248,7 @@
             ${n.ref ? `<span>จากงาน ${esc(n.ref)}</span>` : ''}${n.imported && n.createdBy ? `<span>นำเข้าโดย ${esc(n.createdBy)}</span>` : ''}
           </p>
           ${n.withdrawn ? `<p class="mt-1 text-[13px] text-brand">ถอนเมื่อ ${day(n.withdrawn.at)}${n.withdrawn.by ? ` โดย ${esc(n.withdrawn.by)}` : ''}: ${esc(n.withdrawn.reason)}</p>` : ''}
-          ${n.sourceUrl ? `<a href="${esc(n.sourceUrl)}" target="_blank" rel="noopener" class="mt-0.5 block max-w-full truncate text-[12px] text-sky hover:underline">ต้นฉบับ: ${esc(n.sourceUrl)}</a>` : ''}
+          ${/^https?:\/\//i.test(n.sourceUrl || '') ? `<a href="${esc(n.sourceUrl)}" target="_blank" rel="noopener" class="mt-0.5 block max-w-full truncate text-[12px] text-sky hover:underline">ต้นฉบับ: ${esc(n.sourceUrl)}</a>` : ''}
           ${n.albumUrl ? `<a href="${esc(n.albumUrl)}" target="_blank" rel="noopener" class="mt-0.5 block max-w-full truncate text-[12px] text-sky hover:underline">ภาพเพิ่มเติม: ${esc(n.albumUrl)}</a>` : ''}
         </div>
         <div class="col-span-2 flex flex-wrap justify-end gap-2 sm:col-span-1">

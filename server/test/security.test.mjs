@@ -131,6 +131,17 @@ describe('access between accounts', () => {
     const r = await staff.call('POST', `/api/submissions/${ref}/messages`, { text: 'จากเว็บอื่น' }, { origin: 'https://evil.example' });
     assert.equal(r.status, 403);
   });
+  // Other sites on sru.ac.th may leave cookies that are not URL-encoded; they must not break this one
+  test('a malformed cookie from another site does not break the API, signing in or the story page', async () => {
+    const bad = 'other=50%off; tracker=%E0%B8';
+    const me = await request('GET', '/api/me', undefined, { cookie: bad });
+    assert.equal(me.status, 200);
+    assert.equal(me.body.user, null);
+    const signedIn = await request('GET', '/api/me', undefined, { cookie: `${bad}; ${staff.cookie}` });
+    assert.equal(signedIn.status, 200);
+    assert.equal(signedIn.body.user.email, 'user@sru.ac.th');
+    assert.equal((await fetch(`${BASE}/news.html`, { headers: { cookie: bad } })).status, 200);
+  });
   test('server files, uploads and paths outside the site are not served', async () => {
     for (const p of ['/.env', '/server/index.mjs', '/package.json', '/uploads/tmp', '/node_modules/express/package.json', '/%2e%2e/.env', '/media/..%2f..%2f.env', `/media/${'0'.repeat(8)}-0000-0000-0000-000000000000/x.webp`]) {
       const r = await fetch(BASE + p);

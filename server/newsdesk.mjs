@@ -268,6 +268,17 @@ export function fbUrl(raw) {
   return u.toString().replace(/\/$/, '');
 }
 
+// ลิงก์ต้นฉบับ (a link on pr-news.html): a Facebook post as fbUrl() cleans it, any other http(s) page as given,
+// anything else (javascript:, data:, plain text) is not kept
+export function sourceLink(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const fb = fbUrl(raw);
+  if (fb) return fb;
+  let u;
+  try { u = new URL(raw.trim()); } catch { return null; }
+  return (u.protocol === 'https:' || u.protocol === 'http:') && u.href.length <= 500 ? u.href : null;
+}
+
 // ---- Import ----
 // Pictures are made ready a few at a time (each is resized and saved twice by sharp), in the order given
 const PARALLEL = 3;
@@ -293,7 +304,7 @@ function checkImport(d, photoCount, opts = { imported: true }) {
     audience: Array.isArray(d.audience) ? [...new Set(d.audience)] : [], video_url: str(d.videoUrl, 500, 'ลิงก์วิดีโอ'),
     credit: str(d.credit, 80, CREDIT_KINDS[creditKindOf(d.kind, d.creditKind) || (d.kind === 'news' ? 'photo' : 'designer')] || 'เครดิต'), place: str(d.place, 120, 'สถานที่'),
     body_size: bodySize(d.bodySize), body_leading: bodyLeading(d.bodyLeading),
-    source_url: d.sourceUrl ? fbUrl(d.sourceUrl) || str(d.sourceUrl, 500, 'ลิงก์ต้นฉบับ') : null,
+    source_url: sourceLink(d.sourceUrl),
     album_url: albumUrl(d.albumUrl),
     credit_kind: creditKindOf(d.kind, d.creditKind),
     channels: Array.isArray(d.channels) ? [...new Set(d.channels)] : opts.channels || [],

@@ -563,11 +563,12 @@
   <script>
     // Role comes from the server (email domain, or the PR team list). PR / admin / coordinators fill the staff form.
     const params = new URLSearchParams(location.search);
-    // Only pages of this site (login.html?next=submit.html?type=news)
+    // Only pages of this site (login.html?next=submit.html?type=news). A path that starts with // (next=/.///evil.com
+    // resolves to ///evil.com here) would become a link to another site once its first slash is taken off: refused.
     let NEXT = (() => {
       const n = params.get('next');
       if (!n) return null;
-      try { const u = new URL(n, location.href); return u.origin === location.origin && !/login\.html$/.test(u.pathname) ? u.pathname.replace(/^\//, '') + u.search + u.hash : null; } catch (e) { return null; }
+      try { const u = new URL(n, location.href); return u.origin === location.origin && !u.pathname.startsWith('//') && !/login\.html$/.test(u.pathname) ? u.pathname.replace(/^\//, '') + u.search + u.hash : null; } catch (e) { return null; }
     })();
     const ROLE_LABEL = { staff: 'บุคลากร', student: 'นักศึกษา', external: 'บุคคลภายนอก' };
     const ROLE_BADGE = { staff: 'bg-royal-soft text-royal', student: 'bg-red-soft text-brand', external: 'bg-gold-soft text-gold' };

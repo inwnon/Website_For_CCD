@@ -191,12 +191,13 @@ async function readable(req, id = req.params.id) {
       (select ${PERSON} from users u where u.id = n.reviewed_by) reviewed_by_name
     from news n where n.id = $1`, [id]);
   if (!n || (!n.live && !isPr(req.user))) throw new HttpError(404, 'ไม่พบข่าวนี้');
-  if (n.withdrawn_at) {
-    throw new HttpError(410, 'ข่าวนี้ถูกถอนแล้ว', { withdrawn: true, reason: n.withdrawn_reason, at: n.withdrawn_at, title: n.title });
-  }
+  // Who may read it first: a withdrawn internal story must not tell an outsider its title or why it went
   if (!canRead(n, req.user)) {
     throw new HttpError(req.user ? 403 : 401, req.user ? `ข่าวนี้สำหรับ${audienceLabel(n.audience)}` : 'เข้าสู่ระบบเพื่ออ่านข่าวนี้',
       { locked: true, audience: audienceLabel(n.audience), signedIn: !!req.user });
+  }
+  if (n.withdrawn_at) {
+    throw new HttpError(410, 'ข่าวนี้ถูกถอนแล้ว', { withdrawn: true, reason: n.withdrawn_reason, at: n.withdrawn_at, title: n.title });
   }
   return n;
 }
