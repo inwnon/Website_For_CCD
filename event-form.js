@@ -102,14 +102,13 @@
   const WHO_BOX = 'type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="whoList" autocomplete="off" spellcheck="false" placeholder="เลือก หรือพิมพ์ค้นหาทีม PR / นักศึกษา" class="ef-field ef-sel h-12 w-full rounded-2xl pl-4 pr-11 text-[15px]"';
   const TIME_BOX = (list) => `type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${list}" autocomplete="off" spellcheck="false" inputmode="decimal" maxlength="8" class="ef-field ef-sel h-12 w-full rounded-2xl pl-4 pr-10 text-[15px]"`;
   const CHEV = '<svg class="ef-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  // Save sits in the header, so it is always in view; the parts used less often are folded and say what is inside
+  // Save sits in a footer outside the scrolling body, so it is always in view; details are folded and say what is inside
   const HTML = `
   <dialog id="evDlg" class="ef-dlg ef-full rounded-card border border-line bg-shell p-0 text-ink shadow-float" aria-labelledby="evTitle">
     <form id="evForm" class="flex w-full flex-col" novalidate>
       <header class="flex items-center gap-2 border-b border-line py-2.5 pl-2 pr-3">
         <button id="evClose" type="button" aria-label="ปิดฟอร์ม" class="hover-fill press t-quick grid h-11 w-11 shrink-0 place-items-center rounded-2xl"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         <h2 id="evTitle" class="min-w-0 flex-1 font-display text-[19px] font-semibold">สร้างกิจกรรม</h2>
-        <button id="evSave" type="submit" class="bg-grad press t-spring h-11 shrink-0 rounded-2xl px-6 font-display text-[15px] font-semibold text-white shadow-glow hover:-translate-y-0.5 disabled:opacity-60">บันทึก</button>
       </header>
       <div id="evBody" class="scroll-thin grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-5 sm:p-6">
         <p data-err="form" class="${ERROR}" role="alert" hidden></p>
@@ -161,29 +160,27 @@
             </label>
           </div>
         </details>
-        <details id="fMoreB" class="ef-more">
-          <summary><span class="grid min-w-0 flex-1"><span class="${LABEL}">ใครเห็นและแบนเนอร์</span><span id="fMoreBState" class="text-[13px] text-ink2"></span></span>${CHEV}</summary>
-          <div class="grid gap-5 px-4 pb-4 pt-1">
-            <fieldset>
-              <legend class="${MINI} mb-1.5">ใครเห็นกิจกรรมนี้</legend>
-              <div class="ef-vis grid gap-2 sm:grid-cols-2">
-                <label><input type="radio" name="visibility" value="internal" checked><b>ภายในทีมเท่านั้น</b><small>เห็นเฉพาะในปฏิทินหลังบ้าน</small></label>
-                <label><input type="radio" name="visibility" value="public"><b>สาธารณะ บนหน้าแรก</b><small>แสดงชื่อ เวลา สถานที่ และแบนเนอร์ ไม่แสดงคนรับผิดชอบและโน้ต</small></label>
-              </div>
-              <p data-err="visibility" class="${ERROR} mt-1.5" hidden></p>
-            </fieldset>
-            <section aria-labelledby="bnTitle" aria-describedby="bnHint" class="grid gap-2">
-              <h3 id="bnTitle" class="${MINI}">แบนเนอร์กำหนดการ</h3>
-              <p id="bnHint" class="-mt-1 text-[13px] text-ink2">ภาพ JPG, PNG หรือ WebP ไม่เกิน ${MAX_BANNERS} ภาพ ภาพละไม่เกิน 10 MB แสดงคู่กับกิจกรรมให้ทุกคนที่เห็นกิจกรรมนี้</p>
-              <ul id="bnList" class="grid grid-cols-2 gap-2 empty:hidden"></ul>
-              <input id="fBanner" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
-              <button id="bnPick" type="button" class="hover-fill press t-quick h-11 justify-self-start rounded-2xl border border-line-strong px-4 font-display text-[15px] font-medium hover:-translate-y-0.5 disabled:opacity-60">เลือกภาพแบนเนอร์</button>
-              <span data-err="banner" class="${ERROR}" role="alert" hidden></span>
-            </section>
+        <fieldset>
+          <legend class="${LABEL} mb-2">ใครเห็นกิจกรรมนี้</legend>
+          <div class="ef-vis grid gap-2 sm:grid-cols-2">
+            <label><input type="radio" name="visibility" value="internal" checked><b>ภายในทีมเท่านั้น</b><small>เห็นเฉพาะในปฏิทินหลังบ้าน</small></label>
+            <label><input type="radio" name="visibility" value="public"><b>สาธารณะ บนหน้าแรก</b><small>แสดงชื่อ เวลา สถานที่ และแบนเนอร์ ไม่แสดงคนรับผิดชอบและโน้ต</small></label>
           </div>
-        </details>
-        <p class="text-[13px] text-ink2 max-sm:hidden">กด <kbd class="ef-kbd">Ctrl</kbd> + <kbd class="ef-kbd">Enter</kbd> เพื่อบันทึก</p>
+          <p data-err="visibility" class="${ERROR} mt-1.5" hidden></p>
+        </fieldset>
+        <section aria-labelledby="bnTitle" aria-describedby="bnHint" class="grid gap-2">
+          <h3 id="bnTitle" class="${LABEL}">แบนเนอร์กำหนดการ</h3>
+          <p id="bnHint" class="-mt-1 text-[13px] text-ink2">ภาพ JPG, PNG หรือ WebP ไม่เกิน ${MAX_BANNERS} ภาพ ภาพละไม่เกิน 10 MB แสดงคู่กับกิจกรรมให้ทุกคนที่เห็นกิจกรรมนี้</p>
+          <ul id="bnList" class="grid grid-cols-2 gap-2 empty:hidden"></ul>
+          <input id="fBanner" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <button id="bnPick" type="button" class="hover-fill press t-quick h-11 justify-self-start rounded-2xl border border-line-strong px-4 font-display text-[15px] font-medium hover:-translate-y-0.5 disabled:opacity-60">เลือกภาพแบนเนอร์</button>
+          <span data-err="banner" class="${ERROR}" role="alert" hidden></span>
+        </section>
       </div>
+      <footer class="flex items-center gap-3 border-t border-line px-5 py-3 sm:px-6">
+        <p class="mr-auto text-[13px] text-ink2 max-sm:hidden">กด <kbd class="ef-kbd">Ctrl</kbd> + <kbd class="ef-kbd">Enter</kbd> เพื่อบันทึก</p>
+        <button id="evSave" type="submit" class="bg-grad press t-spring h-11 shrink-0 rounded-2xl px-6 font-display text-[15px] font-semibold text-white shadow-glow hover:-translate-y-0.5 disabled:opacity-60 max-sm:flex-1">บันทึก</button>
+      </footer>
     </form>
   </dialog>
   <dialog id="evDropDlg" class="ef-dlg w-[min(440px,calc(100vw-24px))] rounded-card border border-line bg-shell p-0 text-ink shadow-float" aria-labelledby="evDropTitle" aria-describedby="evDropText">
@@ -391,9 +388,6 @@
     const desc = $('#fDescription').value.trim();
     const note = opts.showNote && $('#fNote').value.trim();
     $('#fMoreAState').textContent = desc && note ? 'มีรายละเอียดและโน้ต' : desc ? 'มีรายละเอียด' : note ? 'มีโน้ตภายใน' : 'ยังไม่ได้กรอก';
-    const n = bn.keep.length + bn.add.length;
-    const pub = $('[name="visibility"]:checked')?.value === 'public';
-    $('#fMoreBState').textContent = `${pub ? 'สาธารณะ บนหน้าแรก' : 'ภายในทีมเท่านั้น'} · ${n ? `แบนเนอร์ ${n} ภาพ` : 'ไม่มีแบนเนอร์'}`;
   }
   function collect() {
     const date = $('#fDate').value;
@@ -763,7 +757,6 @@
     setBanners(o.event?.banners || []);
     // Editing opens the folded parts that already hold something
     $('#fMoreA').open = Boolean(e?.description || (o.showNote && e?.internalNote));
-    $('#fMoreB').open = e?.visibility === 'public' || Boolean(o.event?.banners?.length);
     paintWhen();
     paintFolds();
     saved = JSON.stringify(collect());
