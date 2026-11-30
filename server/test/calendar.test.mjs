@@ -376,6 +376,38 @@ describe('PDPA', () => {
   });
 });
 
+describe('เวลาชน', () => {
+  // Far from the other tests' events, so only this block's events can overlap
+  const base = Date.now() + 24 * 300 * HOUR;
+  const at = (hours) => new Date(base + hours * HOUR).toISOString();
+  const clashes = (who, q) => who.call('GET', `/api/calendar/clashes?${new URLSearchParams(q)}`);
+  const slot = (from, to, over = {}) => ({ startAt: at(from), endAt: at(to), people: ids.student, ...over });
+
+  test('lists the events each person is already on at that time, not cancelled ones or the one being edited', async () => {
+    const busy = await create({ title: 'งานชนทดสอบ', startAt: at(1), endAt: at(3), assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
+    const off = await create({ startAt: at(1), endAt: at(3), assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
+    assert.equal((await pr.call('POST', `/api/calendar/events/${off.id}/cancel`, {})).status, 200);
+    await create({ startAt: at(3), endAt: at(4), assignees: [{ userId: ids.student, duty: 'ช่างภาพ' }] });
+
+    const r = await clashes(pr, slot(2, 3, { people: `${ids.student},${ids.pr}` }));
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body.items.map((x) => [x.userId, x.title]), [[ids.student, 'งานชนทดสอบ']], 'touching ends do not clash');
+    assert.deepEqual(Object.keys(r.body.items[0]).sort(), ['endAt', 'startAt', 'title', 'userId']);
+    assert.equal((await clashes(pr, slot(2, 3, { except: busy.id }))).body.items.length, 0);
+    assert.equal((await clashes(secretary, slot(2, 3))).body.items.length, 1);
+  });
+  test('only people who create events may ask', async () => {
+    for (const who of [student, executive, staff, external]) assert.equal((await clashes(who, slot(2, 3))).status, 403);
+    assert.equal((await clashes(anon, slot(2, 3))).status, 401);
+  });
+  test('bad input is refused', async () => {
+    const many = Array.from({ length: 41 }, () => ids.student).join(',');
+    for (const q of [{ startAt: 'พรุ่งนี้' }, { endAt: at(1) }, { people: '' }, { people: 'not-an-id' }, { people: many }, { except: 'x' }]) {
+      assert.equal((await clashes(pr, slot(2, 3, q))).status, 400, JSON.stringify(q));
+    }
+  });
+});
+
 describe('date ranges', () => {
   test('an event that ends at midnight belongs to its own day, not the next', async () => {
     const day = bkk(24 * 6), next = bkk(24 * 7), after = bkk(24 * 8);
