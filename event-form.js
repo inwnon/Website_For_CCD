@@ -651,12 +651,13 @@
     $('#offGo').addEventListener('click', confirmCancel);
   }
 
+  // o.copy fills a new event from an existing one: no banners, and only people the user may assign (listed with an id)
   function open(o) {
     prepare();
     opts = o;
-    const e = o.event;
+    const e = o.event || o.copy;
     clearErrors();
-    $('#evTitle').textContent = e ? 'แก้ไขกิจกรรม' : 'สร้างกิจกรรม';
+    $('#evTitle').textContent = o.event ? 'แก้ไขกิจกรรม' : o.copy ? 'ทำสำเนากิจกรรม' : 'สร้างกิจกรรม';
     $('#fTitle').value = e?.title || '';
     $(`[name="evType"][value="${e?.type || 'media'}"]`).checked = true;
     $('#fLocation').value = e?.location || '';
@@ -679,17 +680,18 @@
     $('#fNote').value = e?.internalNote || '';
     $('#fNoteBox').hidden = !o.showNote;
     $('#fMoreATitle').textContent = o.showNote ? 'รายละเอียดและโน้ตภายใน' : 'รายละเอียด';
-    who.set(e?.assignees || []);
-    setBanners(e?.banners || []);
+    who.set((e?.assignees || []).filter((a) => a.id));
+    setBanners(o.event?.banners || []);
     // Editing opens the folded parts that already hold something
     $('#fMoreA').open = Boolean(e?.description || (o.showNote && e?.internalNote));
-    $('#fMoreB').open = e?.visibility === 'public' || Boolean(e?.banners?.length);
+    $('#fMoreB').open = e?.visibility === 'public' || Boolean(o.event?.banners?.length);
     paintWhen();
     paintFolds();
     saved = JSON.stringify(collect());
     $('#evDlg').showModal();
     $('#evBody').scrollTop = 0;
-    $('#fTitle').focus();
+    // A copy mostly needs a new day. On the first open thai-date.js swaps in its date button in a microtask, so focus after it
+    if (o.copy) queueMicrotask(() => $('#fDate').focus()); else $('#fTitle').focus();
   }
   function cancel(o) {
     prepare();
