@@ -41,7 +41,7 @@
     .seg[aria-pressed="true"] { background: rgb(var(--shell)); color: rgb(var(--ink)); box-shadow: var(--shadow-raised); }
     @media (prefers-reduced-motion: reduce) { .cal-chip:active { transform: none; } }
   </style>
-  <link rel="stylesheet" href="/assets/app.css?v=27490fb9cf">
+  <link rel="stylesheet" href="/assets/app.css?v=dc5d9593f6">
   <script src="thai-date.js" defer></script>
 </head>
 <body class="app">
@@ -315,7 +315,9 @@
       state.picked = event;
       await load();
     }
-    const openForm = (event) => EventForm.open({ event, day: state.cursor, showNote: state.showNote, notify: toast, onSaved: show });
+    // In the month view the cursor sits on the 1st after paging: a new event in this month starts today
+    const newDay = () => (state.view === 'month' && state.cursor.slice(0, 7) === isoDay().slice(0, 7) ? isoDay() : state.cursor);
+    const openForm = (event) => EventForm.open({ event, day: newDay(), showNote: state.showNote, notify: toast, onSaved: show });
     async function openEvent(id) {
       try {
         const { event } = await api(`/calendar/events/${encodeURIComponent(id)}`);
