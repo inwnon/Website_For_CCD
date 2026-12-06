@@ -229,7 +229,7 @@
         n.imported && badge('bg-gold-soft text-gold', 'นำเข้าย้อนหลัง'),
         n.featured && badge('bg-red-soft text-brand', 'ข่าวเด่น'),
         n.scheduled && !n.withdrawn && badge('bg-sky-soft text-sky', `ตั้งเวลา ${day(n.publishedAt)}`),
-        n.audience !== 'บุคคลทั่วไป' && badge('bg-purple-soft text-purple', esc(n.audience)),
+        n.audience !== 'สาธารณะ' && badge('bg-purple-soft text-purple', esc(n.audience)),
         n.withdrawn && badge('bg-brand text-white dark:text-bg', 'ถอนแล้ว'),
       ].filter(Boolean).join('');
       const thumb = n.cover
@@ -273,7 +273,7 @@
     const FIELD = { body_size: 'ขนาดตัวอักษร', body_leading: 'ระยะบรรทัด', kind: 'ประเภทเนื้อหา', title: 'หัวข้อข่าว', title_en: 'หัวข้อข่าว (อังกฤษ)', lead: 'สรุปข่าว', body: 'เนื้อข่าว', body_en: 'เนื้อข่าว (อังกฤษ)', unit: 'หน่วยงาน',
       categories: 'ประเภทข่าว', audience: 'ผู้อ่าน', cover_path: 'ภาพปก', gallery: 'ภาพข่าว', video_url: 'ลิงก์วิดีโอ', album_url: 'ลิงก์ภาพเพิ่มเติม', credit: 'เครดิต',
       event_date: 'วันที่จัดกิจกรรม', place: 'สถานที่', featured: 'ข่าวเด่น', published_at: 'เวลาเผยแพร่', withdrawn_at: 'ถอนข่าว', withdrawn_reason: 'เหตุผลที่ถอน', source_url: 'ต้นฉบับ' };
-    const AUD = { public: 'บุคคลทั่วไป', staff: 'บุคลากร', student: 'นักศึกษา', uni: 'ภายในมหาวิทยาลัย' };
+    const AUD = { public: 'สาธารณะ', staff: 'บุคลากร', student: 'นักศึกษา', uni: 'ภายในมหาวิทยาลัย' };
     // A value as people read it: dates in Thai, lists joined, pictures counted, empty as "ไม่มี"
     function shown(field, v) {
       if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return 'ไม่มี';
