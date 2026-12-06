@@ -991,7 +991,7 @@
       if (f.credit) facts.push([f.creditKind === 'source' ? 'ที่มาของภาพ' : 'เครดิตภาพ', f.credit]);
       if (f.contactValue) facts.push([f.contactKind === 'phone' ? 'เบอร์โทรติดต่อ (แสดงท้ายข่าว)' : 'ลิงก์ติดต่อ (แสดงท้ายข่าว)', f.contactValue]);
       const p = f.people || {};
-      const ppl = [p.chair && ['ประธาน', p.chair], p.reporter && ['ผู้กล่าวรายงาน', p.reporter], p.assignee && ['ผู้ที่ได้รับมอบหมาย', p.assignee], ...(p.guests || []).map((g) => ['ภายนอก', g])].filter(Boolean);
+      const ppl = [p.chair && ['ประธานในพิธี/ผู้แทน', p.chair], p.reporter && ['ผู้กล่าวรายงาน', p.reporter], p.assignee && ['วิทยากร/บุคคลสำคัญ', p.assignee], ...(p.guests || []).map((g) => ['วิทยากร/บุคคลสำคัญ', g])].filter(Boolean);
       let body = '';
       if (s.type === 'news' && f.contentMode === 'pr') body = `<p class="rounded-2xl bg-gold-soft px-4 py-3 text-[14px] text-ink">ผู้ส่งให้ทีม PR เขียนข่าวจากเอกสารที่แนบมา ดูเอกสารได้ที่แท็บไฟล์แนบ</p>`;
       // Bold and sizes as the sender set them (text-tools.js)

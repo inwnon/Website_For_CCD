@@ -15,7 +15,7 @@ const BY_DOMAIN = ['intern', 'secretary', 'executive'];
 export const baseRole = (u) => (BY_DOMAIN.includes(u?.role) ? domainRole(u.email) : u?.role);
 export const AUDIENCES = ['public', 'student', 'staff'];
 export const MAX_CATS = 5;
-export const MAX_GUESTS = 5;
+export const MAX_GUESTS = 3;
 export const MIN_BODY = 150;
 export const MAX_TITLE = 180;
 export const MAX_LEAD = 250;
@@ -138,10 +138,10 @@ const IMAGE_EXT = /\.(jpe?g|jfif|jpe|png|webp|heic)$/i;
 // Upload slots per kind: count, size per file, accepted files (submit.html uploaders).
 // Videos are links only (PLATFORMS), never uploaded files; a video may come with one cover picture (ภาพหน้าปก).
 export const UPLOADS = {
-  photo: { types: ['news'], max: 100, maxBytes: 15 * MB, accepts: (f) => IMAGE_EXT.test(f.originalname) },
+  photo: { types: ['news'], max: 100, maxBytes: 5 * MB, accepts: (f) => IMAGE_EXT.test(f.originalname) },
   attach: { types: ['news'], max: 10, maxBytes: 20 * MB, accepts: (f) => DOC_EXT.test(f.originalname) },
   art: { types: ['banner'], max: 10, maxBytes: 100 * MB, accepts: (f) => /\.(jpe?g|jfif|jpe|png|webp|pdf)$/i.test(f.originalname) },
-  cover: { types: ['video'], max: 1, maxBytes: 15 * MB, accepts: (f) => IMAGE_EXT.test(f.originalname) },
+  cover: { types: ['video'], max: 1, maxBytes: 5 * MB, accepts: (f) => IMAGE_EXT.test(f.originalname) },
 };
 
 // Label shown in the inbox (audLabel in submit.html)
@@ -251,12 +251,12 @@ export function checkSubmission(user, d, fileCounts) {
       need('newsVideo', platformOk(d.newsPlatform, row.news_video_url), 'ลิงก์วิดีโอไม่ตรงกับแพลตฟอร์มที่เลือก');
     }
     const guests = Array.isArray(d.guests) ? d.guests : [];
-    need('guests', guests.length <= MAX_GUESTS, `บุคคลสำคัญจากภายนอกได้ไม่เกิน ${MAX_GUESTS} คน`);
+    need('guests', guests.length <= MAX_GUESTS, `วิทยากร/บุคคลสำคัญได้ไม่เกิน ${MAX_GUESTS} คน`);
     row.people = {
-      chair: person({ prefix: d.chairPrefix, name: d.chairName, pos: d.chairPos }, 'ประธาน'),
+      chair: person({ prefix: d.chairPrefix, name: d.chairName, pos: d.chairPos }, 'ประธานในพิธี/ผู้แทน'),
       reporter: person({ prefix: d.reporterPrefix, name: d.reporterName, pos: d.reporterPos }, 'ผู้กล่าวรายงาน'),
-      assignee: person({ prefix: d.assigneePrefix, name: d.assigneeName, pos: d.assigneePos }, 'ผู้ที่ได้รับมอบหมาย'),
-      guests: guests.slice(0, MAX_GUESTS).map((g, i) => person(g, `บุคคลภายนอกคนที่ ${i + 1}`)).filter(Boolean),
+      assignee: person({ prefix: d.assigneePrefix, name: d.assigneeName, pos: d.assigneePos }, 'วิทยากร/บุคคลสำคัญ'),
+      guests: guests.slice(0, MAX_GUESTS).map((g, i) => person(g, `วิทยากร/บุคคลสำคัญคนที่ ${i + 1}`)).filter(Boolean),
     };
   }
 

@@ -35,7 +35,7 @@ const BANNER_SIZE = 2400;
 const FULL_JPEG = { quality: 90 };
 
 // Writes each file to tmp/ and stops it as soon as it passes the limit of its own slot. multer's fileSize limit is
-// one number for every slot (the 100 MB of a banner), so a 15 MB photo slot would otherwise take 100 MB per file
+// one number for every slot (the 100 MB of a banner), so a 5 MB photo slot would otherwise take 100 MB per file
 // onto the disk before being refused.
 const slotStorage = {
   _handleFile(req, file, cb) {
