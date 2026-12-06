@@ -956,11 +956,11 @@
             <fieldset id="audSet" aria-describedby="audHint audError">
               <legend class="sr-only">กลุ่มผู้ที่เห็นงานนี้ได้</legend>
               <div class="flex flex-wrap gap-2">
-                <label class="opt chip-opt"><input type="checkbox" name="audience" value="public"><span class="opt-box inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 font-display text-[14px] font-medium">บุคคลทั่วไป</span></label>
+                <label class="opt chip-opt"><input type="checkbox" name="audience" value="public"><span class="opt-box inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 font-display text-[14px] font-medium">สาธารณะ</span></label>
                 <label class="opt chip-opt"><input type="checkbox" name="audience" value="student"><span class="opt-box inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 font-display text-[14px] font-medium">นักศึกษา</span></label>
                 <label class="opt chip-opt"><input type="checkbox" name="audience" value="staff"><span class="opt-box inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 font-display text-[14px] font-medium">บุคลากร</span></label>
               </div>
-              <p id="audHint" class="mt-3 text-[13px] text-ink2">บุคคลทั่วไป: ทุกคนเห็นได้ รวมถึงผลค้นหา Google · นักศึกษา / บุคลากร: เห็นเฉพาะผู้ที่เข้าสู่ระบบด้วยบัญชีมหาวิทยาลัย</p>
+              <p id="audHint" class="mt-3 text-[13px] text-ink2">สาธารณะ: ทุกคนเห็นได้ รวมถึงผลค้นหา Google · นักศึกษา / บุคลากร: เห็นเฉพาะผู้ที่เข้าสู่ระบบด้วยบัญชีมหาวิทยาลัย</p>
               <p id="audError" class="mt-2 text-[14px] font-medium text-brand" hidden>เลือกอย่างน้อย 1 กลุ่ม</p>
             </fieldset>
           </section>
@@ -1669,7 +1669,7 @@
       if (n >= MAX_CATS) announce(`เลือกครบ ${MAX_CATS} ประเภทแล้ว`);
     }
 
-    // ---- Audience: checkboxes; "บุคคลทั่วไป" already covers students and staff ----
+    // ---- Audience: checkboxes; "สาธารณะ" already covers students and staff ----
     const audBoxes = [...document.querySelectorAll('input[name=audience]')];
     const audVals = () => audBoxes.filter((b) => b.checked).map((b) => b.value);
     function syncAudience() {
@@ -1681,7 +1681,7 @@
     }
     function audLabel() {
       const v = audVals();
-      if (v.includes('public')) return { label: 'บุคคลทั่วไป', cls: 'bg-sky-soft text-sky' };
+      if (v.includes('public')) return { label: 'สาธารณะ', cls: 'bg-sky-soft text-sky' };
       if (v.includes('student') && v.includes('staff')) return { label: 'ภายในมหาวิทยาลัย', cls: 'bg-purple-soft text-purple' };
       if (v.includes('staff')) return { label: 'เฉพาะบุคลากร', cls: 'bg-red-soft text-brand' };
       if (v.includes('student')) return { label: 'เฉพาะนักศึกษา', cls: 'bg-royal-soft text-royal' };

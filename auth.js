@@ -38,13 +38,13 @@
     const unit = p.subUnit || p.unit || '';
     return [
       {
-        ref: 'NW-2569-1077', type: 'news', title: 'ค่ายนักวิทยาศาสตร์น้อย ประจำปี 2569', unit, audience: 'บุคคลทั่วไป',
+        ref: 'NW-2569-1077', type: 'news', title: 'ค่ายนักวิทยาศาสตร์น้อย ประจำปี 2569', unit, audience: 'สาธารณะ',
         status: 'revise', unread: true, sentAt: daysAgo(2, 9, 40),
         history: [{ status: 'sent', at: daysAgo(2, 9, 40) }, { status: 'review', at: daysAgo(2, 9, 40) }, { status: 'revise', at: daysAgo(0, 8, 15) }],
         thread: [{ from: 'pr', name: 'งานประชาสัมพันธ์', at: daysAgo(0, 8, 15), text: 'ภาพชุดนี้ความละเอียดต่ำเกินไปสำหรับภาพปก ขอภาพต้นฉบับเพิ่ม 3–5 ภาพ และช่วยยืนยันชื่อ-ตำแหน่งของประธานในพิธีด้วย' }],
       },
       {
-        ref: 'NW-2569-1081', type: 'news', title: 'อบรมเชิงปฏิบัติการออกแบบการเรียนรู้สำหรับครูประจำการ', unit, audience: 'บุคคลทั่วไป',
+        ref: 'NW-2569-1081', type: 'news', title: 'อบรมเชิงปฏิบัติการออกแบบการเรียนรู้สำหรับครูประจำการ', unit, audience: 'สาธารณะ',
         status: 'writing', unread: true, sentAt: daysAgo(1, 14, 5), prWrites: true,
         history: [{ status: 'sent', at: daysAgo(1, 14, 5) }, { status: 'writing', at: daysAgo(0, 9, 30) }],
         thread: [{ from: 'pr', name: 'งานประชาสัมพันธ์', at: daysAgo(0, 9, 30), text: 'ได้รับคำกล่าวรายงานและกำหนดการแล้ว ทีม PR กำลังเขียนข่าว จะส่งร่างให้ตรวจทานภายในวันพรุ่งนี้' }],
@@ -56,7 +56,7 @@
         thread: [],
       },
       {
-        ref: 'NW-2569-1042', type: 'news', title: 'มรส. ลงนามความร่วมมือทางวิชาการกับเครือข่ายโรงเรียนภาคใต้ตอนบน', unit, audience: 'บุคคลทั่วไป',
+        ref: 'NW-2569-1042', type: 'news', title: 'มรส. ลงนามความร่วมมือทางวิชาการกับเครือข่ายโรงเรียนภาคใต้ตอนบน', unit, audience: 'สาธารณะ',
         status: 'published', unread: false, sentAt: daysAgo(4, 11, 0), url: 'news.html',
         history: [{ status: 'sent', at: daysAgo(4, 11, 0) }, { status: 'review', at: daysAgo(4, 11, 0) }, { status: 'published', at: daysAgo(3, 10, 30) }],
         thread: [{ from: 'pr', name: 'งานประชาสัมพันธ์', at: daysAgo(3, 10, 30), text: 'เผยแพร่ข่าวบนเว็บไซต์และเพจมหาวิทยาลัยแล้ว ขอบคุณที่ส่งข่าวมาครับ' }],

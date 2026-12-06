@@ -146,7 +146,7 @@ export const UPLOADS = {
 
 // Label shown in the inbox (audLabel in submit.html)
 export function audienceLabel(a) {
-  if (a.includes('public')) return 'บุคคลทั่วไป';
+  if (a.includes('public')) return 'สาธารณะ';
   if (a.includes('student') && a.includes('staff')) return 'ภายในมหาวิทยาลัย';
   if (a.includes('staff')) return 'เฉพาะบุคลากร';
   return 'เฉพาะนักศึกษา';
@@ -279,7 +279,7 @@ export function checkSubmission(user, d, fileCounts) {
 
   const aud = Array.isArray(row.audience) ? [...new Set(row.audience)] : [];
   need('audience', aud.length > 0 && aud.every((a) => AUDIENCES.includes(a)), 'เลือกว่าใครเห็นงานนี้ได้');
-  // "บุคคลทั่วไป" includes everyone (syncAudience in submit.html)
+  // "สาธารณะ" includes everyone (syncAudience in submit.html)
   row.audience = aud.includes('public') ? [...AUDIENCES] : aud;
 
   const c = contact(d.contactKind, d.contactValue);

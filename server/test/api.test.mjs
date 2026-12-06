@@ -135,7 +135,7 @@ describe('full flow: send → PR asks for changes → resend → publish', () =>
     const s = r.body.submission;
     assert.match(s.ref, /^NW-25\d\d-\d{4}$/);
     assert.equal(s.status, 'review');
-    assert.equal(s.audience, 'บุคคลทั่วไป');
+    assert.equal(s.audience, 'สาธารณะ');
     assert.deepEqual(s.audienceValues, ['public', 'student', 'staff']);
     assert.deepEqual(s.fields.categories, ['ข่าวการศึกษา']);
     assert.deepEqual(s.history.map((h) => h.status), ['sent', 'review']);
