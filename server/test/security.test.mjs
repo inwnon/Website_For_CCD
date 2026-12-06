@@ -87,11 +87,11 @@ describe('file content must match the name', () => {
     const gif = await staff.call('POST', '/api/submissions', form(banner, { art: [['a.gif', Buffer.from('GIF89a'), 'image/gif']] }));
     assert.equal(gif.status, 400);
   });
-  test('a photo over its own limit (15 MB) is refused while it arrives, with the limit named', async () => {
-    const big = Buffer.concat([await img('#468', 64, 64), Buffer.alloc(16 * 1024 * 1024)]);
+  test('a photo over its own limit (5 MB) is refused while it arrives, with the limit named', async () => {
+    const big = Buffer.concat([await img('#468', 64, 64), Buffer.alloc(6 * 1024 * 1024)]);
     const r = await staff.call('POST', '/api/submissions', form(NEWS, { photo: [['ใหญ่.jpg', big, 'image/jpeg']] }));
     assert.equal(r.status, 413);
-    assert.match(r.body.error, /ใหญ่\.jpg ใหญ่เกิน 15 MB/);
+    assert.match(r.body.error, /ใหญ่\.jpg ใหญ่เกิน 5 MB/);
   });
   test('an account that may not send is refused before its files are read', async () => {
     const external = await login('external');

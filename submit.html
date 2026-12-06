@@ -794,7 +794,7 @@
               <span data-num class="grid h-10 w-10 place-items-center rounded-xl bg-sky-soft font-display text-[16px] font-semibold text-sky"></span>
               <div>
                 <h2 id="sPhotos" class="font-display text-[20px] font-semibold">ภาพข่าว</h2>
-                <p class="text-[13px] text-ink2">อย่างน้อย <span data-photo-min>1</span> ภาพ <span class="text-brand">*</span> · สูงสุด <span data-photo-max>60</span> ภาพ ภาพละไม่เกิน 15 MB</p>
+                <p class="text-[13px] text-ink2">อย่างน้อย <span data-photo-min>1</span> ภาพ <span class="text-brand">*</span> · สูงสุด <span data-photo-max>60</span> ภาพ ภาพละไม่เกิน 5 MB</p>
               </div>
             </header>
 
@@ -1652,7 +1652,7 @@
     const PHOTO_FORMATS = 'JPG, PNG, WEBP, HEIC';
     const up = {
       photo: uploader({ key: 'photo', input: $('#photoInput'), drop: $('#photoDrop'), list: $('#photoList'), bar: $('#photoBar'), count: $('#photoCount'), clear: $('#photoClear'),
-        max: PHOTOS.max, maxMB: 15, grid: true, noun: 'ภาพ', hint: 'photoOrderHint', accepts: isPhoto, formats: PHOTO_FORMATS, onChange: () => onFiles('photo') }),
+        max: PHOTOS.max, maxMB: 5, grid: true, noun: 'ภาพ', hint: 'photoOrderHint', accepts: isPhoto, formats: PHOTO_FORMATS, onChange: () => onFiles('photo') }),
       attach: uploader({ key: 'attach', input: $('#attachInput'), drop: $('#attachDrop'), list: $('#attachList'),
         max: 10, maxMB: 20, grid: false, noun: 'ไฟล์', accepts: isDoc, formats: 'PDF, Word, PowerPoint, Excel', onChange: () => onFiles('attach') }),
       art: uploader({ key: 'art', input: $('#artInput'), drop: $('#artDrop'), list: $('#artList'), bar: $('#artBar'), count: $('#artCount'), clear: $('#artClear'),
