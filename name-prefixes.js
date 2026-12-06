@@ -1,4 +1,4 @@
-// คำนำหน้านาม for key people on submit.html (ประธานในพิธี, ผู้กล่าวรายงาน, บุคคลสำคัญจากภายนอก).
+// คำนำหน้านาม for key people on submit.html (ประธานในพิธี/ผู้แทน, ผู้กล่าวรายงาน, วิทยากร/บุคคลสำคัญ).
 // A temporary list of the common ones until the university's list arrives: replace the items below, nothing else changes.
 // "อื่น ๆ" (typed by the sender) is always offered after these. Written in front of the name without a space: ผศ.ดร.สมชาย
 window.NAME_PREFIXES = [

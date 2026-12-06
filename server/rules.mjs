@@ -253,10 +253,10 @@ export function checkSubmission(user, d, fileCounts) {
     const guests = Array.isArray(d.guests) ? d.guests : [];
     need('guests', guests.length <= MAX_GUESTS, `วิทยากร/บุคคลสำคัญได้ไม่เกิน ${MAX_GUESTS} คน`);
     row.people = {
-      chair: person({ prefix: d.chairPrefix, name: d.chairName, pos: d.chairPos }, 'ประธาน'),
+      chair: person({ prefix: d.chairPrefix, name: d.chairName, pos: d.chairPos }, 'ประธานในพิธี/ผู้แทน'),
       reporter: person({ prefix: d.reporterPrefix, name: d.reporterName, pos: d.reporterPos }, 'ผู้กล่าวรายงาน'),
       assignee: person({ prefix: d.assigneePrefix, name: d.assigneeName, pos: d.assigneePos }, 'วิทยากร/บุคคลสำคัญ'),
-      guests: guests.slice(0, MAX_GUESTS).map((g, i) => person(g, `บุคคลภายนอกคนที่ ${i + 1}`)).filter(Boolean),
+      guests: guests.slice(0, MAX_GUESTS).map((g, i) => person(g, `วิทยากร/บุคคลสำคัญคนที่ ${i + 1}`)).filter(Boolean),
     };
   }
 

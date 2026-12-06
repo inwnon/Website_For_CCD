@@ -2276,7 +2276,7 @@
       const now = new Date(sub.updatedAt || sub.sentAt);
       $('#sentAt').textContent = `${now.getDate()} ${TH_MONTHS[now.getMonth()]} · ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} น.`;
       const aud = sub.audience;
-      const people = [val('chairName') && 'ประธาน', val('reporterName') && 'ผู้กล่าวรายงาน', val('assigneeName') && 'วิทยากร/บุคคลสำคัญ', guests.some((g) => g.name) && `วิทยากร/บุคคลสำคัญ ${guests.filter((g) => g.name).length} คน`].filter(Boolean);
+      const people = [val('chairName') && 'ประธานในพิธี/ผู้แทน', val('reporterName') && 'ผู้กล่าวรายงาน', val('assigneeName') && 'วิทยากร/บุคคลสำคัญ', guests.some((g) => g.name) && `วิทยากร/บุคคลสำคัญ ${guests.filter((g) => g.name).length} คน`].filter(Boolean);
       const videoText = () => `ลิงก์ ${PLATFORMS[radio('videoPlatform')].label}`;
       const n = (kind) => sub.files.filter((f) => f.kind === kind).length;
       const rows = {
