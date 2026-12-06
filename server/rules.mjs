@@ -141,7 +141,7 @@ export const UPLOADS = {
   photo: { types: ['news'], max: 100, maxBytes: 5 * MB, accepts: (f) => IMAGE_EXT.test(f.originalname) },
   attach: { types: ['news'], max: 10, maxBytes: 20 * MB, accepts: (f) => DOC_EXT.test(f.originalname) },
   art: { types: ['banner'], max: 10, maxBytes: 100 * MB, accepts: (f) => /\.(jpe?g|jfif|jpe|png|webp|pdf)$/i.test(f.originalname) },
-  cover: { types: ['video'], max: 1, maxBytes: 15 * MB, accepts: (f) => IMAGE_EXT.test(f.originalname) },
+  cover: { types: ['video'], max: 1, maxBytes: 5 * MB, accepts: (f) => IMAGE_EXT.test(f.originalname) },
 };
 
 // Label shown in the inbox (audLabel in submit.html)
