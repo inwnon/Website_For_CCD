@@ -748,12 +748,12 @@
             <div id="peopleBody" class="step-enter mt-6 grid gap-5">
               <!-- Prefix (name-prefixes.js), name, position: one row on wide screens -->
               <fieldset class="grid gap-3 md:grid-cols-[150px_minmax(0,1fr)] md:items-start">
-                <legend class="sr-only">ประธานในพิธี</legend>
-                <p class="md:pt-2.5" aria-hidden="true"><span class="role-tag">ประธานในพิธี</span></p>
+                <legend class="sr-only">ประธานในพิธี/ผู้แทน</legend>
+                <p class="md:pt-2.5" aria-hidden="true"><span class="role-tag">ประธานในพิธี/ผู้แทน</span></p>
                 <div class="person-row">
-                  <div data-prefix-slot="chair" data-label="ประธานในพิธี"></div>
-                  <input id="chairName" type="text" maxlength="100" placeholder="ชื่อ-นามสกุล" aria-label="ชื่อประธานในพิธี" class="field h-12 w-full rounded-2xl px-4 text-[16px]">
-                  <input id="chairPos" type="text" maxlength="120" placeholder="ตำแหน่ง เช่น อธิการบดี" aria-label="ตำแหน่งประธานในพิธี" class="person-pos field h-12 w-full rounded-2xl px-4 text-[16px]">
+                  <div data-prefix-slot="chair" data-label="ประธานในพิธี/ผู้แทน"></div>
+                  <input id="chairName" type="text" maxlength="100" placeholder="ชื่อ-นามสกุล" aria-label="ชื่อประธานในพิธี/ผู้แทน" class="field h-12 w-full rounded-2xl px-4 text-[16px]">
+                  <input id="chairPos" type="text" maxlength="120" placeholder="ตำแหน่ง เช่น อธิการบดี" aria-label="ตำแหน่งประธานในพิธี/ผู้แทน" class="person-pos field h-12 w-full rounded-2xl px-4 text-[16px]">
                 </div>
               </fieldset>
               <fieldset class="grid gap-3 md:grid-cols-[150px_minmax(0,1fr)] md:items-start">
@@ -766,23 +766,23 @@
                 </div>
               </fieldset>
               <fieldset class="grid gap-3 md:grid-cols-[150px_minmax(0,1fr)] md:items-start">
-                <legend class="sr-only">ผู้ที่ได้รับมอบหมาย</legend>
-                <p class="md:pt-2.5" aria-hidden="true"><span class="role-tag">ผู้ที่ได้รับมอบหมาย</span></p>
+                <legend class="sr-only">วิทยากร/บุคคลสำคัญ</legend>
+                <p class="md:pt-2.5" aria-hidden="true"><span class="role-tag">วิทยากร/บุคคลสำคัญ</span></p>
                 <div class="person-row">
-                  <div data-prefix-slot="assignee" data-label="ผู้ที่ได้รับมอบหมาย"></div>
-                  <input id="assigneeName" type="text" maxlength="100" placeholder="ชื่อ-นามสกุล" aria-label="ชื่อผู้ที่ได้รับมอบหมาย" class="field h-12 w-full rounded-2xl px-4 text-[16px]">
-                  <input id="assigneePos" type="text" maxlength="120" placeholder="ตำแหน่ง เช่น รองอธิการบดีฝ่ายวิชาการ" aria-label="ตำแหน่งผู้ที่ได้รับมอบหมาย" class="person-pos field h-12 w-full rounded-2xl px-4 text-[16px]">
+                  <div data-prefix-slot="assignee" data-label="วิทยากร/บุคคลสำคัญ"></div>
+                  <input id="assigneeName" type="text" maxlength="100" placeholder="ชื่อ-นามสกุล" aria-label="ชื่อวิทยากร/บุคคลสำคัญ" class="field h-12 w-full rounded-2xl px-4 text-[16px]">
+                  <input id="assigneePos" type="text" maxlength="120" placeholder="ตำแหน่ง เช่น รองอธิการบดีฝ่ายวิชาการ" aria-label="ตำแหน่งวิทยากร/บุคคลสำคัญ" class="person-pos field h-12 w-full rounded-2xl px-4 text-[16px]">
                 </div>
               </fieldset>
               <div class="grid gap-3 md:grid-cols-[150px_minmax(0,1fr)] md:items-start">
-                <p class="font-display text-[15px] font-semibold md:pt-2.5">บุคคลสำคัญจากภายนอก</p>
+                <p class="font-display text-[15px] font-semibold md:pt-2.5">วิทยากร/บุคคลสำคัญ</p>
                 <div>
-                  <ul id="guestList" class="grid gap-3" aria-label="บุคคลสำคัญจากภายนอก"></ul>
+                  <ul id="guestList" class="grid gap-3" aria-label="วิทยากร/บุคคลสำคัญ"></ul>
                   <button id="addGuest" type="button" class="press t-spring mt-0 inline-flex h-11 items-center gap-2 rounded-full border border-dashed border-line-strong px-4 font-display text-[14px] font-medium text-purple hover:-translate-y-0.5">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                    <span id="addGuestLabel">เพิ่มบุคคลสำคัญจากภายนอก</span>
+                    <span id="addGuestLabel">เพิ่มวิทยากร/บุคคลสำคัญ</span>
                   </button>
-                  <p id="guestMax" class="mt-3 text-[13px] text-ink2" hidden>ครบ 5 คนแล้ว หากมีมากกว่านี้ ระบุเพิ่มใน “ข้อความถึง PR”</p>
+                  <p id="guestMax" class="mt-3 text-[13px] text-ink2" hidden>ครบ 3 คนแล้ว หากมีมากกว่านี้ ระบุเพิ่มใน “ข้อความถึง PR”</p>
                 </div>
               </div>
             </div>
@@ -1417,7 +1417,7 @@
     });
 
     // ---- Guests from outside the university (repeatable prefix + name + position) ----
-    const MAX_GUESTS = 5;
+    const MAX_GUESTS = 3;
     let guests = [];
     function renderGuests(focusLast) {
       $('#guestList').innerHTML = guests.map((g, i) => `
@@ -1431,7 +1431,7 @@
       const left = MAX_GUESTS - guests.length;
       $('#addGuest').hidden = left <= 0;
       $('#guestMax').hidden = left > 0;
-      $('#addGuestLabel').textContent = guests.length ? `เพิ่มอีกคน (เหลือ ${left})` : `เพิ่มบุคคลสำคัญจากภายนอก (สูงสุด ${MAX_GUESTS} คน)`;
+      $('#addGuestLabel').textContent = guests.length ? `เพิ่มอีกคน (เหลือ ${left})` : `เพิ่มวิทยากร/บุคคลสำคัญ (สูงสุด ${MAX_GUESTS} คน)`;
       if (focusLast) $(`[data-prefix-sel="guest-${guests.length - 1}"]`)?.focus();
     }
     $('#addGuest').addEventListener('click', () => { if (guests.length < MAX_GUESTS) { guests.push({ prefix: '', name: '', pos: '' }); renderGuests(true); } });
@@ -2276,7 +2276,7 @@
       const now = new Date(sub.updatedAt || sub.sentAt);
       $('#sentAt').textContent = `${now.getDate()} ${TH_MONTHS[now.getMonth()]} · ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} น.`;
       const aud = sub.audience;
-      const people = [val('chairName') && 'ประธาน', val('reporterName') && 'ผู้กล่าวรายงาน', val('assigneeName') && 'ผู้ที่ได้รับมอบหมาย', guests.some((g) => g.name) && `ภายนอก ${guests.filter((g) => g.name).length} คน`].filter(Boolean);
+      const people = [val('chairName') && 'ประธาน', val('reporterName') && 'ผู้กล่าวรายงาน', val('assigneeName') && 'วิทยากร/บุคคลสำคัญ', guests.some((g) => g.name) && `วิทยากร/บุคคลสำคัญ ${guests.filter((g) => g.name).length} คน`].filter(Boolean);
       const videoText = () => `ลิงก์ ${PLATFORMS[radio('videoPlatform')].label}`;
       const n = (kind) => sub.files.filter((f) => f.kind === kind).length;
       const rows = {

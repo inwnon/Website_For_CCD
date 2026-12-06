@@ -15,7 +15,7 @@ const BY_DOMAIN = ['intern', 'secretary', 'executive'];
 export const baseRole = (u) => (BY_DOMAIN.includes(u?.role) ? domainRole(u.email) : u?.role);
 export const AUDIENCES = ['public', 'student', 'staff'];
 export const MAX_CATS = 5;
-export const MAX_GUESTS = 5;
+export const MAX_GUESTS = 3;
 export const MIN_BODY = 150;
 export const MAX_TITLE = 180;
 export const MAX_LEAD = 250;
@@ -251,11 +251,11 @@ export function checkSubmission(user, d, fileCounts) {
       need('newsVideo', platformOk(d.newsPlatform, row.news_video_url), 'ลิงก์วิดีโอไม่ตรงกับแพลตฟอร์มที่เลือก');
     }
     const guests = Array.isArray(d.guests) ? d.guests : [];
-    need('guests', guests.length <= MAX_GUESTS, `บุคคลสำคัญจากภายนอกได้ไม่เกิน ${MAX_GUESTS} คน`);
+    need('guests', guests.length <= MAX_GUESTS, `วิทยากร/บุคคลสำคัญได้ไม่เกิน ${MAX_GUESTS} คน`);
     row.people = {
       chair: person({ prefix: d.chairPrefix, name: d.chairName, pos: d.chairPos }, 'ประธาน'),
       reporter: person({ prefix: d.reporterPrefix, name: d.reporterName, pos: d.reporterPos }, 'ผู้กล่าวรายงาน'),
-      assignee: person({ prefix: d.assigneePrefix, name: d.assigneeName, pos: d.assigneePos }, 'ผู้ที่ได้รับมอบหมาย'),
+      assignee: person({ prefix: d.assigneePrefix, name: d.assigneeName, pos: d.assigneePos }, 'วิทยากร/บุคคลสำคัญ'),
       guests: guests.slice(0, MAX_GUESTS).map((g, i) => person(g, `บุคคลภายนอกคนที่ ${i + 1}`)).filter(Boolean),
     };
   }
