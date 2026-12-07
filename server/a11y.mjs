@@ -13,7 +13,7 @@ const AXE = readFileSync(join(ROOT, 'node_modules', 'axe-core', 'axe.min.js'), '
 // [page, who is signed in]: null = public visitor. news.html and collection.html need a record id, so they are left out.
 const PAGES = [
   ['index.html', null], ['search.html', null], ['contact.html', null], ['privacy.html', null], ['login.html', null], ['status.html', null], ['404.html', null],
-  ['submit.html', 'staff'], ['inbox.html', 'pr'], ['pr.html', 'pr'], ['pr-news.html', 'pr'], ['pr-import.html', 'pr'], ['pr-collections.html', 'pr'],
+  ['submit.html', 'staff'], ['inbox.html', 'pr'], ['messages.html', 'staff'], ['pr.html', 'pr'], ['pr-news.html', 'pr'], ['pr-import.html', 'pr'], ['pr-collections.html', 'pr'],
   ['report.html', 'pr'], ['calendar.html', 'pr'], ['requests.html', 'secretary'], ['requests.html', 'staff'], ['requests.html', 'pr'], ['documents.html', 'pr'], ['phonebook.html', 'pr'], ['chanon.html', 'admin'],
 ];
 const CHROMES = [

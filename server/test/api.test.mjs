@@ -202,8 +202,12 @@ describe('full flow: send → PR asks for changes → resend → publish', () =>
     assert.ok(s.unread);
     assert.ok(r.body.unread >= 1);
     assert.deepEqual(s.thread.at(-1), { ...s.thread.at(-1), from: 'pr', name: 'งานประชาสัมพันธ์' });
+    // กล่องข้อความ badge: unread work whose last message is from PR
+    const before = (await staff.call('GET', '/api/me')).body.messagesUnread;
+    assert.ok(before >= 1);
     await staff.call('POST', `/api/submissions/${ref}/read`);
     assert.equal((await staff.call('GET', `/api/submissions/${ref}`)).body.submission.unread, false);
+    assert.equal((await staff.call('GET', '/api/me')).body.messagesUnread, before - 1);
   });
 
   test('sender resends with one photo removed and one added', async () => {
