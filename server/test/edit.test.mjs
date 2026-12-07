@@ -38,6 +38,26 @@ describe('วิดีโอเสียงตามสาย is a story\'s one 
   });
 });
 
+describe('ประเภทข่าว อื่นๆ: the sender names it, PR reads it, the story never shows it', () => {
+  const send = async (categories) => staff.call('POST', '/api/submissions', form({ ...NEWS, categories }, { photo: [['a.jpg', await img('#468', 800, 600), 'image/jpeg']] }));
+  test('the text is required, at most 60 characters, and อื่นๆ is chosen once', async () => {
+    for (const cats of [['อื่นๆ'], ['อื่นๆ:   '], [`อื่นๆ: ${'ก'.repeat(61)}`], ['อื่นๆ: งานกีฬา', 'อื่นๆ: งานดนตรี'], ['งานกีฬา']]) {
+      const r = await send(cats);
+      assert.equal(r.status, 400, JSON.stringify(cats));
+      assert.ok(r.body.details.categories, JSON.stringify(cats));
+    }
+  });
+  test('kept on the work for PR; publishing without a choice keeps only the listed categories', async () => {
+    const s = await send(['ข่าวการศึกษา', 'อื่นๆ:   งาน   กีฬาสี  ']);
+    assert.equal(s.status, 201, JSON.stringify(s.body));
+    const d = (await pr.call('GET', `/api/pr/submissions/${s.body.submission.ref}`)).body;
+    assert.deepEqual(d.submission.fields.categories, ['ข่าวการศึกษา', 'อื่นๆ: งาน กีฬาสี']);
+    const p = await pr.call('POST', `/api/pr/submissions/${s.body.submission.ref}/publish`, { body: NEWS.body, audience: ['public'] });
+    assert.equal(p.status, 201, JSON.stringify(p.body));
+    assert.deepEqual((await query('select categories from news where id = $1', [p.body.news.id])).rows[0].categories, ['ข่าวการศึกษา']);
+  });
+});
+
 describe('แก้ไขข่าว before publishing (pr.html)', () => {
   test('the sender sends the text settings; PR keeps an edited version the sender does not see', async () => {
     const d = (await pr.call('GET', `/api/pr/submissions/${ref}`)).body;
