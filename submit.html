@@ -659,6 +659,14 @@
                 <div id="catList" class="flex flex-wrap gap-2">
                   <!-- filled from CATEGORIES in the script -->
                 </div>
+                <div id="catOtherBox" class="mt-4" hidden>
+                  <div class="mb-2 flex items-baseline justify-between gap-3">
+                    <label for="catOther" class="font-display text-[15px] font-semibold">ระบุประเภทข่าว <span class="text-brand">*</span></label>
+                    <span class="text-[12px] text-ink2"><span data-count="catOther">0</span>/60</span>
+                  </div>
+                  <input id="catOther" type="text" maxlength="60" autocomplete="off" placeholder="เช่น ข่าวกีฬา" aria-describedby="catOtherError" class="field h-14 w-full rounded-2xl px-4 text-[16px]">
+                  <p id="catOtherError" class="mt-2 text-[14px] font-medium text-brand" hidden>พิมพ์ประเภทข่าวที่ต้องการ</p>
+                </div>
                 <p id="catError" class="mt-2 text-[14px] font-medium text-brand" hidden>เลือกประเภทข่าว</p>
               </fieldset>
             </div>
@@ -1203,7 +1211,16 @@
     const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const announce = (msg) => { $('#liveMsg').textContent = ''; setTimeout(() => { $('#liveMsg').textContent = msg; }, 50); };
     const val = (id) => $('#' + id).value.trim();
-    const cats = () => [...document.querySelectorAll('input[name=category]:checked')].map((b) => b.value);
+    // อื่นๆ goes out as "อื่นๆ: <text>" (rules.mjs): PR reads it, the story never shows it
+    const OTHER_CAT = 'อื่นๆ';
+    const cats = () => [...document.querySelectorAll('input[name=category]:checked')].map((b) => (b.id === 'catOtherPick' && val('catOther') ? `${OTHER_CAT}: ${val('catOther')}` : b.value));
+    const otherMissing = () => $('#catOtherPick').checked && !val('catOther');
+    function setCats(saved) {
+      const list = saved || [];
+      const other = list.find((c) => c === OTHER_CAT || c.startsWith(`${OTHER_CAT}:`));
+      document.querySelectorAll('input[name=category]').forEach((b) => { b.checked = b.id === 'catOtherPick' ? !!other : list.includes(b.value); });
+      $('#catOther').value = other ? other.slice(OTHER_CAT.length + 1).trim() : '';
+    }
     const radio = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value || '';
     let type = '';
 
@@ -1242,7 +1259,7 @@
     const moreBad = () => moreVideos.inputs().findIndex((x) => x.value.trim() && !PLATFORMS[moreVideos.platformOf(x)]?.re.test(x.value.trim()));
     const platformNames = () => Object.values(PLATFORMS).map((p) => p.label).join(', ');
     $('#videoLinksInfo').textContent = `วิดีโอที่มีหลายตอน หรือเผยแพร่ไว้หลายที่ ใส่ลิงก์อื่นได้อีกไม่เกิน ${MAX_MORE} ลิงก์ เลือกแพลตฟอร์มของแต่ละลิงก์ (${platformNames()})`;
-    $('#catList').innerHTML = [...CATEGORIES.map((c) => [c, '']), ...VIDEO_CATS.map((c) => [c, ' data-for="video"'])].map(([c, only]) => `<label class="opt chip-opt"${only}><input type="checkbox" name="category" value="${esc(c)}"><span class="opt-box inline-flex h-11 items-center rounded-full border border-line-strong bg-surface px-5 font-display text-[15px] font-medium">${esc(c)}</span></label>`).join('');
+    $('#catList').innerHTML = [...CATEGORIES.filter((c) => c !== OTHER_CAT).map((c) => [c, '']), ...VIDEO_CATS.map((c) => [c, ' data-for="video"']), [OTHER_CAT, '']].map(([c, only]) => `<label class="opt chip-opt"${only}><input type="checkbox" name="category" value="${esc(c)}"${c === OTHER_CAT ? ' id="catOtherPick"' : ''}><span class="opt-box inline-flex h-11 items-center rounded-full border border-line-strong bg-surface px-5 font-display text-[15px] font-medium">${esc(c)}</span></label>`).join('');
 
     // ---- Platform chips (news link + video link) ----
     document.querySelectorAll('[data-platforms]').forEach((box) => {
@@ -1666,6 +1683,8 @@
       const n = cats().length;
       $('#catCount').textContent = n;
       document.querySelectorAll('input[name=category]').forEach((b) => { b.disabled = !b.checked && n >= MAX_CATS; });
+      $('#catOtherBox').hidden = !$('#catOtherPick').checked;
+      if (!otherMissing()) setError('#catOtherError', false, $('#catOther'));
       if (n >= MAX_CATS) announce(`เลือกครบ ${MAX_CATS} ประเภทแล้ว`);
     }
 
@@ -1724,7 +1743,7 @@
       { key: 'desc', for: 'video banner', label: () => TYPES[type].descLabel, ok: descOk, focus: '#desc' },
       { key: 'designer', for: 'banner', label: () => (radio('creditKind') === 'source' ? 'ที่มาของงาน' : 'ผู้ออกแบบ'), ok: () => !!val('designer'), focus: '#designer' },
       { key: 'unit', for: 'banner', label: () => 'หน่วยงาน', ok: () => !!val('unit'), focus: '#unitInput' },
-      { key: 'cat', for: 'news video banner', label: () => 'ประเภทข่าว', ok: () => cats().length > 0, focus: 'input[name=category]' },
+      { key: 'cat', for: 'news video banner', label: () => 'ประเภทข่าว', ok: () => cats().length > 0 && !otherMissing(), focus: () => (otherMissing() ? '#catOther' : 'input[name=category]') },
       { key: 'content', for: 'news', label: () => prWrites() ? 'เอกสารให้ PR เขียนข่าว' : radio('contentMode') === 'own' ? `เนื้อหาอย่างน้อย ${MIN_BODY} ตัวอักษร` : 'เนื้อหาข่าว', ok: contentOk,
         focus: () => !radio('contentMode') ? 'input[name=contentMode]' : prWrites() ? '#attachInput' : '#body' },
       { key: 'photo', for: 'news', label: () => `ภาพข่าวอย่างน้อย ${PHOTOS.min} ภาพ`, ok: () => up.photo.items.length >= PHOTOS.min, focus: '#photoInput' },
@@ -1975,6 +1994,7 @@
         ['news video', '#dateError', !val('eventDate'), $('#eventDate')],
         ['news video banner', '#unitError', !val('unit'), $('#unitInput')],
         ['news video banner', '#catError', !cats().length, $('#catSet'), 'input[name=category]'],
+        ['news video banner', '#catOtherError', otherMissing(), $('#catOther')],
         ['news', '#modeError', !mode, $('#modeSet'), 'input[name=contentMode]'],
         ['news', '#bodyError', mode === 'own' && val('body').length < MIN_BODY, $('#body')],
         ['news', '#attachError', mode === 'pr' && !up.attach.items.length, $('#attachDrop'), '#attachInput'],
@@ -2019,6 +2039,7 @@
       if ((id === 'contactValue' || name === 'contactKind') && !contactMsg()) setError('#contactError', false, $('#contactValue'));
       if (id === 'consent' && e.target.checked) setError('#consentError', false, e.target);
       if (name === 'category') { syncCats(); if (cats().length) setError('#catError', false, $('#catSet')); }
+      if (id === 'catOther' && val('catOther')) setError('#catOtherError', false, e.target);
       if (name === 'audience' && audVals().length) setError('#audError', false, $('#audSet'));
     }
 
@@ -2054,7 +2075,7 @@
         const r = document.querySelector(`input[name=${n}][value="${CSS.escape(d[n])}"]`);
         if (r) r.checked = true;
       });
-      document.querySelectorAll('input[name=category]').forEach((b) => { b.checked = (d.categories || []).includes(b.value); });
+      setCats(d.categories);
       document.querySelectorAll('input[name=audience]').forEach((b) => { b.checked = (d.audience || []).includes(b.value); });
       setPrefix('chair', d.chairPrefix); setPrefix('reporter', d.reporterPrefix); setPrefix('assignee', d.assigneePrefix);
       guests = Array.isArray(d.guests) ? d.guests.map((g) => ({ prefix: g.prefix || '', name: g.name || '', pos: g.pos || '' })) : [];
@@ -2447,7 +2468,7 @@
       pick('contactKind', f.contactKind);
       syncCreditKind();
       syncContact();
-      document.querySelectorAll('input[name=category]').forEach((b) => { b.checked = (f.categories || []).includes(b.value); });
+      setCats(f.categories);
       document.querySelectorAll('input[name=audience]').forEach((b) => { b.checked = (sub.audienceValues || []).includes(b.value); });
       const people = f.people || {};
       set('chairName', people.chair?.name); set('chairPos', people.chair?.pos); set('reporterName', people.reporter?.name); set('reporterPos', people.reporter?.pos); set('assigneeName', people.assignee?.name); set('assigneePos', people.assignee?.pos);

@@ -26,6 +26,13 @@ export const videoOnly = (c) => VIDEO_CATEGORIES.includes(c) && !get('categories
 // A video-only category (วิดีโอเสียงตามสาย) is the story's one category, never one of several
 export const soloOk = (cats) => !cats.some(videoOnly) || cats.length === 1;
 export const SOLO_MSG = `ประเภท ${VIDEO_CATEGORIES.join(', ')} เลือกได้ประเภทเดียว ไม่รวมกับประเภทอื่น`;
+// อื่นๆ: on sent work only, the sender names the category ("อื่นๆ: <text>") for PR to read; a story takes listed categories only
+const OTHER_CAT = 'อื่นๆ';
+const OTHER_MAX = 60;
+// The text of an อื่นๆ entry with spaces tidied ('' when empty); null when c is not one
+const otherText = (c) => (typeof c === 'string' && !categories().includes(c) && (c === OTHER_CAT || c.startsWith(`${OTHER_CAT}:`))
+  ? c.slice(OTHER_CAT.length + 1).replace(/\s+/g, ' ').trim() : null);
+export const listedOnly = (cats) => cats.filter((c) => categories().includes(c));
 
 // body_size / body_leading (size and spacing for the whole story) are from before these went on chosen words and paragraphs
 // ([size=18]…[/size] and [lh=loose] in the text); they are still shown for stories that have them.
@@ -230,10 +237,13 @@ export function checkSubmission(user, d, fileCounts) {
 
   {
     // ประเภทข่าว: every kind, banners and infographics too
-    const cats = Array.isArray(row.categories) ? [...new Set(row.categories)] : [];
+    const cats = [...new Set((Array.isArray(row.categories) ? row.categories : []).map((c) => (otherText(c) ? `${OTHER_CAT}: ${otherText(c)}` : c)))];
+    const named = cats.map(otherText).filter((t) => t !== null);
     need('categories', cats.length > 0, 'เลือกประเภทข่าวอย่างน้อย 1 ประเภท');
     need('categories', cats.length <= MAX_CATS, `เลือกประเภทข่าวได้ไม่เกิน ${MAX_CATS} ประเภท`);
-    need('categories', cats.every((c) => categories().includes(c)), 'ประเภทข่าวไม่ถูกต้อง');
+    need('categories', named.every((t) => t && t.length <= OTHER_MAX), `ระบุประเภทข่าวอื่นๆ ไม่เกิน ${OTHER_MAX} ตัวอักษร`);
+    need('categories', named.length <= 1, 'เลือกอื่นๆ ได้ประเภทเดียว');
+    need('categories', cats.every((c) => categories().includes(c) || otherText(c)), 'ประเภทข่าวไม่ถูกต้อง');
     need('categories', type === 'video' || !cats.some(videoOnly), `ประเภท ${VIDEO_CATEGORIES.join(', ')} ใช้กับวิดีโอเท่านั้น`);
     need('categories', soloOk(cats), SOLO_MSG);
     row.categories = cats;

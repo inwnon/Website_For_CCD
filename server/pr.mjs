@@ -20,7 +20,7 @@ import { prUnreadCount, publicUser, requestsPendingCount, requirePr } from './au
 import { one, query, tx } from './db.mjs';
 import { abs, publishImage, removeMedia } from './files.mjs';
 import { HttpError, offsetOf, str } from './http.mjs';
-import { AUDIENCES, MAX_CATS, PLATFORMS, SOLO_MSG, albumSet, albumUrl, audienceLabel, bodyLeading, bodySize, categories, slugField, soloOk, videoLinks } from './rules.mjs';
+import { AUDIENCES, MAX_CATS, PLATFORMS, SOLO_MSG, albumSet, albumUrl, audienceLabel, bodyLeading, bodySize, categories, listedOnly, slugField, soloOk, videoLinks } from './rules.mjs';
 import { applyRole, checkRole } from './admin.mjs';
 import { audit } from './audit.mjs';
 import { prMessaged, readNotices, statusChanged } from './notify.mjs';
@@ -236,7 +236,8 @@ router.post('/pr/submissions/:ref/publish', async (req, res) => {
     lead: str(b.lead, 300, 'สรุปข่าว'),
     body: str(b.body, 50000, 'เนื้อหาข่าว') || '',
     body_en: str(b.bodyEn, 50000, 'เนื้อหาภาษาอังกฤษ'),
-    categories: Array.isArray(b.categories) ? [...new Set(b.categories)] : s.categories,
+    // The sender's อื่นๆ is for PR to read, never on the story
+    categories: Array.isArray(b.categories) ? [...new Set(b.categories)] : listedOnly(s.categories),
     audience: Array.isArray(b.audience) ? [...new Set(b.audience)] : s.audience,
     video_url: str(b.videoUrl, 500, 'ลิงก์วิดีโอ') || s.video_url || s.news_video_url,
     // The sender's album link unless PR changed or cleared it
