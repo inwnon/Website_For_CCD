@@ -284,7 +284,7 @@
     .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
   </style>
   <script src="thai-date.js" defer></script>
-  <link rel="stylesheet" href="/assets/app.css?v=db9bd896cc">
+  <link rel="stylesheet" href="/assets/app.css?v=726f0b1baf">
 </head>
 
 <body class="app">
@@ -298,6 +298,7 @@
       </button>
       <span class="logo-crop h-9 w-9 shrink-0"><img src="/assets/img/logo-96.webp" srcset="/assets/img/logo-96.webp 1x, /assets/img/logo-192.webp 2x" alt=""></span>
       <span id="mTitle" class="min-w-0 truncate font-display text-[17px] font-semibold">งานที่ส่งเข้ามา</span>
+      <button type="button" data-bell class="bell-btn ml-auto" hidden></button>
     </header>
     <div id="scrim" class="fixed inset-0 z-40 bg-[rgb(10_11_32/.45)] lg:hidden" aria-hidden="true"></div>
 
@@ -310,6 +311,7 @@
           <span class="block text-[12px] text-ink2">หลังบ้านทีม PR</span>
         </span>
       </a>
+      <button type="button" data-bell="row" class="nav-item t-quick mt-5 flex h-11 w-full items-center gap-3 rounded-2xl px-3 font-display text-[15px] font-medium max-lg:hidden" hidden></button>
 
       <nav id="statusNav" class="mt-7 grid gap-1" aria-label="สถานะงาน" hidden></nav>
 
@@ -925,15 +927,18 @@
       // Unread messages from the sender: show the conversation first
       if (s.unread && s.thread.at(-1)?.from === 'sender') tab = 'msg';
       renderDetail(true);
-      if (s.unread) {
-        api(`/pr/submissions/${encodeURIComponent(ref)}/read`, { method: 'POST' }).then(() => {
+      // Always: the work's notices in this person's bell (bell.js) clear too, even when a teammate opened it first
+      const wasUnread = s.unread;
+      api(`/pr/submissions/${encodeURIComponent(ref)}/read`, { method: 'POST' }).then(() => {
+        window.BELL?.refresh();
+        if (wasUnread) {
           const it = items.find((x) => x.ref === ref);
           if (it) it.unread = false;
           if (counts[s.status]) counts[s.status].unread = Math.max(0, counts[s.status].unread - 1);
           renderMenu();
           renderList();
-        }).catch(() => {});
-      }
+        }
+      }).catch(() => {});
       if (isMobile()) { $('#listPane').hidden = true; window.scrollTo({ top: 0 }); }
       if (fromClick) $('#dTitle').focus({ preventScroll: true });
     }

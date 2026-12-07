@@ -33,7 +33,8 @@
   ];
   const icon = (k, size = 19) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k] || MENU.find((m) => m.id === k)?.icon}</svg>`;
 
-  function side(page, role, modules = []) {
+  // signedIn: the bell (bell.js paints it) under the logo; on phones it sits in the top bar instead
+  function side(page, role, modules = [], signedIn = false) {
     const items = MENU.filter((m) => m.sep || (m.module ? !m.soon && modules.includes(m.id) : role && m.roles.includes(role)));
     return `
       <a href="index.html" class="press t-quick flex items-center gap-3 rounded-2xl px-2 hover:opacity-90"><span class="sr-only">ไปหน้าเว็บไซต์ </span>
@@ -43,6 +44,7 @@
           <span class="block text-[12px] text-ink2">${role === 'coordinator' ? 'รายงานของหน่วยงาน' : ['student', 'secretary', 'executive', 'staff'].includes(role) ? 'งานสื่อสารองค์กร' : 'หลังบ้านทีม PR'}</span>
         </span>
       </a>
+      ${signedIn ? '<button type="button" data-bell="row" class="nav-item t-quick mt-5 flex h-11 w-full items-center gap-3 rounded-2xl px-3 font-display text-[15px] font-medium max-lg:hidden" hidden></button>' : ''}
       <nav class="mt-7 grid gap-1" aria-label="เมนูหลังบ้าน">
         ${role ? items.map((m) => m.sep ? '<span class="my-3 border-t border-line" aria-hidden="true"></span>' : `
           <a href="${m.href}" class="nav-item t-quick flex h-11 items-center gap-3 rounded-2xl px-3 font-display text-[15px] font-medium" ${m.id === page ? 'aria-current="true"' : ''}>${icon(m.id)}<span class="flex-1">${m.label}</span>${m.id === 'inbox' ? '<span data-arrivals-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : m.id === 'requests' ? '<span data-requests-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : ''}</a>`).join('') : ''}
@@ -118,7 +120,7 @@
     const role = me.user?.role;
     const ok = !!me.user && allow.includes(role);
     // Pages the user may ask for (askable) show too: they open on the request form
-    document.getElementById('side').innerHTML = side(page, ok || role === 'coordinator' || role === 'intern' ? role : null, [...(me.modules || []), ...(me.askable || [])]);
+    document.getElementById('side').innerHTML = side(page, ok || role === 'coordinator' || role === 'intern' ? role : null, [...(me.modules || []), ...(me.askable || [])], !!me.user);
     const item = MENU.find((m) => m.id === page);
     const mbar = document.getElementById('mbar');
     if (mbar) mbar.innerHTML = `
@@ -126,7 +128,9 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
       <span class="logo-crop h-9 w-9 shrink-0"><img src="/assets/img/logo-96.webp" srcset="/assets/img/logo-96.webp 1x, /assets/img/logo-192.webp 2x" alt=""></span>
-      <span class="min-w-0 truncate font-display text-[17px] font-semibold">${item?.label || ''}</span>`;
+      <span class="min-w-0 truncate font-display text-[17px] font-semibold">${item?.label || ''}</span>
+      ${me.user ? '<button type="button" data-bell class="bell-btn ml-auto" hidden></button>' : ''}`;
+    window.BELL?.paint();
 
     // Theme
     const sw = document.getElementById('themeToggle');

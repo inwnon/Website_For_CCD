@@ -111,6 +111,9 @@ export function urlOf(kind, refId) {
   if (kind.startsWith('request.')) return `/requests.html?id=${id}`;
   if (kind.startsWith('access.')) return '/requests.html';
   if (kind.startsWith('feedback.')) return '/pr.html?feedback';
+  if (kind === 'news.message') return `/messages.html?ref=${id}`;
+  if (kind.startsWith('news.')) return `/inbox.html?ref=${id}`;
+  if (kind.startsWith('pr.')) return `/pr.html?ref=${id}`;
   return '/calendar.html';
 }
 

@@ -23,7 +23,7 @@ import { HttpError, offsetOf, str } from './http.mjs';
 import { AUDIENCES, MAX_CATS, PLATFORMS, SOLO_MSG, albumSet, albumUrl, audienceLabel, bodyLeading, bodySize, categories, slugField, soloOk, videoLinks } from './rules.mjs';
 import { applyRole, checkRole } from './admin.mjs';
 import { audit } from './audit.mjs';
-import { prMessaged, statusChanged } from './notify.mjs';
+import { prMessaged, readNotices, statusChanged } from './notify.mjs';
 import { limit } from './security.mjs';
 import { get, VIDEO_CATEGORIES } from './settings.mjs';
 import { addMessage, findSubmission, loadThread, submissionOut } from './submissions.mjs';
@@ -219,6 +219,7 @@ router.post('/pr/submissions/:ref/messages', limit('prMessage', { max: 120, wind
 
 router.post('/pr/submissions/:ref/read', async (req, res) => {
   await query('update submissions set pr_unread = false where ref = $1', [req.params.ref]);
+  await readNotices(req.user.id, req.params.ref, 'pr');
   res.json({ ok: true });
 });
 

@@ -15,7 +15,7 @@ import { one, query, tx } from './db.mjs';
 import { findDraft } from './drafts.mjs';
 import { abs, acceptUpload, moveStored, removeDraftDir, removeStored, removeSubmissionDir, removeTemp, storeUploads, webPath } from './files.mjs';
 import { HttpError, str } from './http.mjs';
-import { toPrTeam } from './notify.mjs';
+import { readNotices, toPrTeam } from './notify.mjs';
 import { limit } from './security.mjs';
 import { arrange, audienceLabel, checkSubmission } from './rules.mjs';
 
@@ -245,6 +245,7 @@ router.post('/submissions/:ref/messages', requireUser, messages, async (req, res
 
 router.post('/submissions/:ref/read', requireUser, async (req, res) => {
   await query('update submissions set sender_unread = false where ref = $1 and sender_id = $2', [req.params.ref, req.user.id]);
+  await readNotices(req.user.id, req.params.ref, 'news');
   res.json({ ok: true });
 });
 

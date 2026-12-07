@@ -397,8 +397,8 @@ describe('notifications', () => {
     assert.equal((await student.call('POST', '/api/notifications/read-all', {})).status, 200);
     assert.equal((await student.call('GET', '/api/notifications')).body.unread, 0);
   });
-  test('external accounts have no notifications; signed out 401', async () => {
-    assert.equal((await external.call('GET', '/api/notifications')).status, 403);
+  test('external accounts read their own notices (news only, notify.test.mjs); signed out 401', async () => {
+    assert.equal((await external.call('GET', '/api/notifications')).status, 200);
     assert.equal((await staff.call('GET', '/api/notifications')).status, 200);
     assert.equal((await anon.call('GET', '/api/notifications')).status, 401);
   });
