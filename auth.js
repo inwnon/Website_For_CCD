@@ -1,7 +1,8 @@
 // Signed-in state shared by every page
 // - window.api(path, { method, body }): calls /api, returns the JSON or throws an Error with .status and .details
 // - window.ME: Promise of { user, unread, messagesUnread, prUnread, devLogin } from the server session (user is null when signed out)
-// - Header: an element with id="login" becomes the account menu (profile, inbox, PR tools, settings, theme, sign out)
+// - Header: an element with id="login" becomes the account menu (profile, inbox, PR tools, settings, theme, sign out),
+//   with the bell (การแจ้งเตือน, bell.js) before it once signed in; bell.js is loaded here for a signed-in user on any page
 // - window.loginUrl(next), window.devLogin(as)
 // Pages not yet connected to the server (submit, inbox, login) still use the prototype parts below:
 // - window.PROFILE: the profile saved in localStorage by login.html, or null
@@ -249,7 +250,8 @@
     const nav = document.querySelector(MAIN_NAV);
     nav?.querySelectorAll('a[data-my-news]').forEach((a) => a.remove());
     if (!nav || !myNewsInNav(me.user)) return;
-    nav.insertAdjacentHTML('beforeend', navLink('inbox.html', 'inbox', 'ข่าวของฉัน', unreadBadge(me.unread)) + navLink('messages.html', 'chat', 'กล่องข้อความ', unreadBadge(me.messagesUnread)));
+    // ข่าวของฉัน has no count: what is new about the user's work is in the bell
+    nav.insertAdjacentHTML('beforeend', navLink('inbox.html', 'inbox', 'ข่าวของฉัน', '') + navLink('messages.html', 'chat', 'กล่องข้อความ', unreadBadge(me.messagesUnread)));
     nav.dispatchEvent(new Event('scroll'));
   }
 
@@ -272,12 +274,22 @@
       : u.role === 'intern' ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr-import.html', 'news', 'นำเข้าข่าวย้อนหลัง')}</div>` : '';
     return `<div class="acct-id"><span class="acct-av">${avatar(u)}</span><div style="min-width:0"><p class="acct-name">${esc(u.name || u.email)}</p>${u.name ? `<p class="acct-mail">${esc(u.email)}</p>` : ''}<span class="acct-role">${esc(roleName(u))}${aff ? ` ${esc(aff)}` : ''}</span></div></div>
       ${u.developer ? `<div class="acct-grp"><label class="acct-label" for="acctRoleSel">สลับบทบาท</label>${roleSelect(u, 'acct-roles', '').replace('<select ', '<select id="acctRoleSel" ')}</div>` : ''}
-      <div class="acct-grp">${myNewsInNav(u) ? '' : item('inbox.html', 'inbox', 'ข่าวของฉัน', unreadBadge(me.unread))}${isDesk(u) || myNewsInNav(u) ? '' : item('messages.html', 'chat', 'กล่องข้อความ', unreadBadge(me.messagesUnread))}${isDesk(u) ? item(ADD_NEWS, 'send', 'เพิ่มข่าว') : window.baseRole(u) !== 'external' ? item('submit.html', 'send', 'ส่งข่าว') : ''}</div>
+      <div class="acct-grp">${myNewsInNav(u) ? '' : item('inbox.html', 'inbox', 'ข่าวของฉัน')}${isDesk(u) || myNewsInNav(u) ? '' : item('messages.html', 'chat', 'กล่องข้อความ', unreadBadge(me.messagesUnread))}${isDesk(u) ? item(ADD_NEWS, 'send', 'เพิ่มข่าว') : window.baseRole(u) !== 'external' ? item('submit.html', 'send', 'ส่งข่าว') : ''}</div>
       ${prTools}
       ${moduleTools}
-      <div class="acct-grp"><p class="acct-label">บัญชีและการตั้งค่า</p>${item('login.html?profile=1', 'edit', 'แก้ไขโปรไฟล์และสังกัด')}${item('inbox.html#notify', 'bell', 'การแจ้งเตือนทางอีเมล')}${item('privacy.html#rights', 'shield', 'ข้อมูลส่วนบุคคลของฉัน')}${themeRow()}</div>
+      <div class="acct-grp"><p class="acct-label">บัญชีและการตั้งค่า</p>${item('login.html?profile=1', 'edit', 'แก้ไขโปรไฟล์และสังกัด')}${item('#notify', 'bell', 'การแจ้งเตือนทางอีเมล')}${item('privacy.html#rights', 'shield', 'ข้อมูลส่วนบุคคลของฉัน')}${themeRow()}</div>
       <div class="acct-grp"><button type="button" class="acct-item danger" data-signout>${svg(IC.out)}<span>ออกจากระบบ</span></button></div>`;
   }
+
+  // bell.js, once: pages with the account button load it from renderAccountButton, back-office pages (no #login) below
+  function loadBell() {
+    if (document.getElementById('bellJs')) return;
+    const s = document.createElement('script');
+    s.id = 'bellJs';
+    s.src = 'bell.js';
+    document.head.append(s);
+  }
+  window.ME.then((me) => { if (me.user && !document.getElementById('login')) loadBell(); });
 
   let wired = false;
   async function renderAccountButton() {
@@ -298,8 +310,13 @@
     const panel = /** @type {HTMLElement} */ (wrap.querySelector('#acctPanel'));
     addNewsButtons(u);
     myNewsNavLink(me);
-    // The red dot: news of the user's own work plus, for the PR team, work sent in with something new and คำขอใช้บริการ waiting
-    const fresh = u ? (me.unread || 0) + (me.prUnread || 0) + (me.requestsPending || 0) : 0;
+    // The bell sits before the account button; bell.js gives it its icon, count and panel
+    const bell = document.getElementById('bellBtn');
+    if (u && !bell) wrap.insertAdjacentHTML('beforebegin', '<button type="button" id="bellBtn" data-bell class="bell-btn" hidden></button>');
+    else if (!u) bell?.remove();
+    if (u) { if (window.BELL) window.BELL.refresh(); else loadBell(); }
+    // The red dot: for the PR team, work sent in with something new and คำขอใช้บริการ waiting (news of the user's own work is in the bell)
+    const fresh = u ? (me.prUnread || 0) + (me.requestsPending || 0) : 0;
     btn.innerHTML = u ? `<span class="acct-av">${avatar(u)}</span>` : svg(IC.person, 20);
     // The count sits beside the button, not in it: inside, its digits became part of the button's visible text, which
     // then no longer matched the aria-label (axe label-content-name-mismatch). The aria-label below says it instead.

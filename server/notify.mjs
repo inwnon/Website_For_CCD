@@ -4,10 +4,12 @@
 // - daily(): the 08:00 Bangkok summary for the PR team
 // - GET/PUT /api/me/notify   what the signed-in user wants by email
 // - GET /api/admin/mail · POST /api/admin/mail/test   outbox and a test email (chanon.html)
-// - GET /api/notifications · POST /api/notifications/:id/read · POST /api/notifications/read-all   in-app notices (calendar events, service requests)
+// - GET /api/notifications · POST /api/notifications/:id/read · POST /api/notifications/read-all   in-app notices (bell.js):
+//   news status and PR messages (sender), news sent in (PR team), calendar events, service requests. Any signed-in
+//   account reads its own; external accounts only ever get the ones about their own news.
 import { Router } from 'express';
 import nodemailer from 'nodemailer';
-import { requireBackOffice, rightOf } from './access.mjs';
+import { rightOf } from './access.mjs';
 import { audit } from './audit.mjs';
 import { isPr, requireAdmin, requireUser } from './auth.mjs';
 import { one, pool, query, tx } from './db.mjs';
@@ -70,18 +72,32 @@ async function prTeam(db, key) {
   return rows.filter((r) => wants(r.notify, key)).map((r) => r.email);
 }
 
+// ---- In-app notices (the bell): one row each, whatever the email settings say ----
+const clip = (text, max) => { const c = [...String(text).replace(/\s+/g, ' ').trim()]; return c.length > max ? `${c.slice(0, max - 1).join('')}…` : c.join(''); };
+async function notice(db, userId, kind, ref, text) {
+  await db.query('insert into notifications (user_id, kind, ref_id, text) values ($1, $2, $3, $4)', [userId, kind, ref, clip(text, 300)]);
+}
+// Opening the work (inbox.html, messages.html: prefix 'news'; pr.html: 'pr') marks its notices read for that person
+export async function readNotices(userId, ref, prefix) {
+  await query('update notifications set read_at = now() where user_id = $1 and ref_id = $2 and kind like $3 and read_at is null', [userId, String(ref), `${prefix}.%`]);
+}
+
 // ---- Events (called from submissions.mjs and pr.mjs inside their transactions) ----
 const STATUS_MAIL = {
-  revise: { subject: (s) => `ขอให้แก้ไขงาน ${s.ref}`, title: 'งานประชาสัมพันธ์ขอให้แก้ไขงานของคุณ', button: 'เปิดงานเพื่อแก้ไข', path: (s) => `submit.html?edit=${encodeURIComponent(s.ref)}` },
-  writing: { subject: (s) => `ทีม PR กำลังเขียนข่าว ${s.ref}`, title: 'ทีม PR กำลังเขียนข่าวจากเอกสารของคุณ', button: 'ดูสถานะงาน' },
-  review: { subject: (s) => `งาน ${s.ref} กลับมารอตรวจ`, title: 'งานของคุณกลับมาอยู่ในคิวรอตรวจ', button: 'ดูสถานะงาน' },
-  published: { subject: (s) => `เผยแพร่แล้ว: ${s.title}`, title: 'งานของคุณเผยแพร่บนเว็บไซต์แล้ว', button: 'อ่านข่าวที่เผยแพร่' },
+  revise: { subject: (s) => `ขอให้แก้ไขงาน ${s.ref}`, title: 'งานประชาสัมพันธ์ขอให้แก้ไขงานของคุณ', button: 'เปิดงานเพื่อแก้ไข', path: (s) => `submit.html?edit=${encodeURIComponent(s.ref)}`, notice: (s) => `ทีม PR ขอให้แก้ไขข่าว: ${s.title}` },
+  writing: { subject: (s) => `ทีม PR กำลังเขียนข่าว ${s.ref}`, title: 'ทีม PR กำลังเขียนข่าวจากเอกสารของคุณ', button: 'ดูสถานะงาน', notice: (s) => `ทีม PR กำลังเขียนข่าวจากเอกสารของคุณ: ${s.title}` },
+  review: { subject: (s) => `งาน ${s.ref} กลับมารอตรวจ`, title: 'งานของคุณกลับมาอยู่ในคิวรอตรวจ', button: 'ดูสถานะงาน', notice: (s) => `ข่าวของคุณกลับมารอตรวจ: ${s.title}` },
+  published: { subject: (s) => `เผยแพร่แล้ว: ${s.title}`, title: 'งานของคุณเผยแพร่บนเว็บไซต์แล้ว', button: 'อ่านข่าวที่เผยแพร่', notice: (s) => `ข่าวของคุณเผยแพร่แล้ว: ${s.title}` },
 };
+const SHORT = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
 export async function statusChanged(db, s, status, message, newsId) {
   const m = STATUS_MAIL[status];
-  const u = (await db.query('select email, name, notify from users where id = $1', [s.sender_id])).rows[0];
-  if (!m || !u || !wants(u.notify, 'status')) return;
+  const u = (await db.query('select id, email, name, notify from users where id = $1', [s.sender_id])).rows[0];
+  if (!m || !u) return;
   const story = status === 'published' && newsId ? (await db.query('select no, slug, published_at, published_at > now() later from news where id = $1', [newsId])).rows[0] : null;
+  if (story?.later) await notice(db, u.id, 'news.scheduled', s.ref, `ตั้งเวลาเผยแพร่ข่าวของคุณ ${SHORT.format(story.published_at)} น.: ${s.title}`);
+  else await notice(db, u.id, `news.${status}`, s.ref, m.notice(s));
+  if (!wants(u.notify, 'status')) return;
   // ตั้งเวลาเผยแพร่: the link does not open until then, so the mail says when and points to the work instead
   if (story?.later) {
     return enqueue(db, {
@@ -97,13 +113,20 @@ export async function statusChanged(db, s, status, message, newsId) {
   });
 }
 export async function prMessaged(db, s, text) {
-  const u = (await db.query('select email, notify from users where id = $1', [s.sender_id])).rows[0];
-  if (!u || !wants(u.notify, 'message')) return;
+  const u = (await db.query('select id, email, notify from users where id = $1', [s.sender_id])).rows[0];
+  if (!u) return;
+  await notice(db, u.id, 'news.message', s.ref, `ทีม PR ส่งข้อความถึงงาน “${clip(s.title, 80)}”: ${clip(text, 140)}`);
+  if (!wants(u.notify, 'message')) return;
   await enqueue(db, {
     kind: 'submission.message', ref: s.ref, to: u.email, subject: `ข้อความใหม่จากทีม PR: ${s.ref}`, title: 'ทีม PR ส่งข้อความถึงคุณ',
     lines: [`${s.ref} · ${s.title}`], quote: text, button: { label: 'ตอบกลับในหน้าข่าวของฉัน', href: link(`inbox.html?ref=${encodeURIComponent(s.ref)}`) },
   });
 }
+const PR_NOTICE = {
+  'pr.new': (s, who) => `งานใหม่จาก ${who}: ${s.title}`,
+  'pr.resent': (s, who) => `${who} แก้ไขงานแล้ว รอตรวจอีกครั้ง: ${s.title}`,
+  'pr.message': (s, who, quote) => `${who} ส่งข้อความถึงงาน “${clip(s.title, 80)}”: ${clip(quote || '', 140)}`,
+};
 const PR_MAIL = {
   'pr.new': (s, who) => ({ subject: `งานใหม่ ${s.ref}: ${s.title}`, title: 'มีงานใหม่ส่งเข้ามา', lines: [`${s.ref} · ${s.title}`, `จาก ${who} · ${s.unit}`] }),
   'pr.resent': (s, who) => ({ subject: `ผู้ส่งแก้ไขงาน ${s.ref} แล้ว`, title: 'ผู้ส่งแก้ไขงานแล้ว รอตรวจอีกครั้ง', lines: [`${s.ref} · ${s.title}`, `จาก ${who} · ${s.unit}`] }),
@@ -112,9 +135,12 @@ const PR_MAIL = {
 export async function toPrTeam(db, kind, s, user, quote) {
   const who = user.name || user.email;
   const m = PR_MAIL[kind](s, who);
-  for (const to of await prTeam(db, 'prNew')) {
-    if (to === user.email) continue;
-    await enqueue(db, { kind, ref: s.ref, to, ...m, quote, button: { label: 'เปิดงานในหน้าทีม PR', href: link(`pr.html?ref=${encodeURIComponent(s.ref)}`) } });
+  const rows = (await db.query(`select u.id, t.email, u.notify from pr_team t left join users u on u.email = t.email where t.role in ('pr', 'admin')`)).rows;
+  for (const u of rows) {
+    if (u.email === user.email) continue;
+    if (u.id) await notice(db, u.id, kind, s.ref, PR_NOTICE[kind](s, who, quote));
+    if (!wants(u.notify, 'prNew')) continue;
+    await enqueue(db, { kind, ref: s.ref, to: u.email, ...m, quote, button: { label: 'เปิดงานในหน้าทีม PR', href: link(`pr.html?ref=${encodeURIComponent(s.ref)}`) } });
   }
 }
 
@@ -316,16 +342,16 @@ router.put('/me/notify', requireUser, async (req, res) => {
   res.json({ ok: true, notify: next });
 });
 
-router.get('/notifications', requireBackOffice, async (req, res) => {
+router.get('/notifications', requireUser, async (req, res) => {
   const rows = (await query('select id, kind, ref_id, text, read_at, created_at from notifications where user_id = $1 order by id desc limit 50', [req.user.id])).rows;
   const { n } = await one('select count(*)::int n from notifications where user_id = $1 and read_at is null', [req.user.id]);
   res.json({ unread: n, items: rows.map((r) => ({ id: r.id, kind: r.kind, refId: r.ref_id, text: r.text, readAt: r.read_at, createdAt: r.created_at })) });
 });
-router.post('/notifications/read-all', requireBackOffice, async (req, res) => {
+router.post('/notifications/read-all', requireUser, async (req, res) => {
   await query('update notifications set read_at = now() where user_id = $1 and read_at is null', [req.user.id]);
   res.json({ ok: true });
 });
-router.post('/notifications/:id/read', requireBackOffice, async (req, res) => {
+router.post('/notifications/:id/read', requireUser, async (req, res) => {
   if (!/^\d{1,18}$/.test(req.params.id)) throw new HttpError(404, 'ไม่พบการแจ้งเตือนนี้');
   const r = await one('update notifications set read_at = coalesce(read_at, now()) where id = $1 and user_id = $2 returning id', [req.params.id, req.user.id]);
   if (!r) throw new HttpError(404, 'ไม่พบการแจ้งเตือนนี้');

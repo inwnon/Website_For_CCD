@@ -17,7 +17,8 @@ interface Window {
   onArrivals?: (items: any[]) => void;
   onRequestArrivals?: (requests: any[]) => void;
   BannerView: any;
-  BELL: { start: (opts?: { open?: (n: any) => boolean }) => void };
+  BELL: { refresh: () => Promise<void>; paint: () => void };
+  bellOpen?: (n: any) => boolean;
   DESK: any;
   EventForm: any;
   NAME_PREFIXES: string[];

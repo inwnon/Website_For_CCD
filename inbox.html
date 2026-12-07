@@ -178,16 +178,6 @@
     .opt:has(input:disabled) .opt-box { opacity: .55; transform: none; }
     .opt:has(input:disabled:checked) .opt-box { opacity: .75; }
 
-    /* Switch */
-    .switch { position: relative; width: 52px; height: 30px; flex-shrink: 0; }
-    .switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; z-index: 1; margin: 0; }
-    .switch .track { position: absolute; inset: 0; border-radius: 9999px; background: rgb(var(--line)); }
-    .switch .track::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--grad); opacity: 0; transition: opacity .25s var(--ease-out); }
-    .switch .knob { position: absolute; top: 3px; left: 3px; z-index: 1; width: 24px; height: 24px; border-radius: 9999px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .45s var(--spring); }
-    .switch input:checked ~ .track::after { opacity: 1; }
-    .switch input:checked ~ .knob { transform: translateX(22px); }
-    .switch:has(input:focus-visible) { outline: 3px solid rgb(var(--focus)); outline-offset: 3px; border-radius: 9999px; }
-
     /* Drop zones */
     .drop { position: relative; isolation: isolate; }
     .drop::before {
@@ -237,7 +227,7 @@
       *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/app.css?v=db9bd896cc">
+  <link rel="stylesheet" href="/assets/app.css?v=726f0b1baf">
 </head>
 
 <body class="min-h-screen">
@@ -314,10 +304,6 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
             <span>ร่างที่ยังไม่ส่ง <span id="draftsLinkCount"></span></span>
           </a>
-          <button id="notifyBtn" type="button" class="hover-fill press t-quick inline-flex h-11 items-center gap-2 rounded-full px-4 font-display text-[15px] font-medium text-ink2 hover:text-ink" aria-haspopup="dialog">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
-            การแจ้งเตือน
-          </button>
         </div>
       </div>
 
@@ -391,23 +377,6 @@
     </div>
   </footer>
 
-  <!-- Email notifications -->
-  <dialog id="notifyDlg" class="w-[min(520px,calc(100vw-24px))] rounded-card border border-line bg-shell p-0 text-ink shadow-float backdrop:bg-[rgb(10_11_32/.5)]" aria-labelledby="notifyTitle">
-    <form id="notifyForm" method="dialog" class="grid gap-4 p-6">
-      <div>
-        <h2 id="notifyTitle" class="font-display text-[21px] font-semibold">การแจ้งเตือน</h2>
-      </div>
-      <div data-push></div>
-      <p id="notifyTo" class="text-[14px] text-ink2"></p>
-      <ul id="notifyList" class="grid gap-2"></ul>
-      <p id="notifyOff" class="rounded-2xl bg-gold-soft px-4 py-3 text-[13px] text-gold" hidden>ระบบยังไม่ได้เปิดการส่งอีเมล ตั้งค่าไว้ก่อนได้ จะมีผลเมื่อเปิดใช้</p>
-      <div class="flex justify-end gap-2">
-        <button type="button" id="notifyCancel" class="hover-fill press t-quick h-11 rounded-2xl px-5 font-display text-[15px] font-medium">ยกเลิก</button>
-        <button type="submit" class="bg-grad press t-spring h-11 rounded-2xl px-5 font-display text-[15px] font-semibold text-white shadow-glow hover:-translate-y-0.5">บันทึก</button>
-      </div>
-    </form>
-  </dialog>
-
   <p id="liveMsg" class="sr-only" role="status" aria-live="polite"></p>
 
   <script>window.SERVER_AUTH = true;</script>
@@ -415,7 +384,6 @@
   <script src="auth.js"></script>
   <script src="shortcuts.js" defer></script>
   <script src="site-config.js"></script>
-  <script src="push.js" defer></script>
   <script>
     const $ = (s, r = document) => r.querySelector(s);
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -502,32 +470,6 @@
       if (s && !$('#detail').hidden && !$('#replyText')?.value) renderDetail(s);
     });
     const refreshBadge = () => { window.ME = api('/me').catch(() => ({ user: null, unread: 0 })); window.renderAccountButton?.(); };
-
-    // ---- Email notifications (inbox.html#notify opens it, the link at the bottom of every email) ----
-    const notifyDlg = $('#notifyDlg');
-    async function openNotify() {
-      let r;
-      try { r = await api('/me/notify'); } catch (err) { announce(err.message); return; }
-      $('#notifyTo').textContent = `อีเมลส่งถึง ${r.email}`;
-      $('#notifyOff').hidden = r.smtp;
-      $('#notifyList').innerHTML = r.prefs.map((p) => `
-        <li><label class="flex cursor-pointer items-center gap-4 rounded-2xl bg-surface2/70 px-4 py-3">
-          <span class="min-w-0 flex-1 text-[15px]">${esc(p.label)}</span>
-          <span class="switch"><input type="checkbox" name="${p.key}" ${p.on ? 'checked' : ''} aria-label="${esc(p.label)}"><span class="track"></span><span class="knob"></span></span>
-        </label></li>`).join('');
-      notifyDlg.showModal();
-    }
-    $('#notifyBtn').addEventListener('click', openNotify);
-    $('#notifyCancel').addEventListener('click', () => notifyDlg.close());
-    notifyDlg.addEventListener('close', () => { if (location.hash === '#notify') history.replaceState(null, '', location.pathname + location.search); });
-    $('#notifyForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const body = Object.fromEntries([...$('#notifyList').querySelectorAll('input')].map((i) => [i.name, i.checked]));
-      try { await api('/me/notify', { method: 'PUT', body }); notifyDlg.close(); announce('บันทึกการแจ้งเตือนแล้ว'); } catch (err) { announce(err.message); }
-    });
-    window.ME.then((m) => { if (m.user && location.hash === '#notify') openNotify(); });
-    // The account menu links here too, without reloading when already on this page
-    addEventListener('hashchange', () => { if (location.hash === '#notify' && !notifyDlg.open) openNotify(); });
 
     // ---- Drafts (GET /api/drafts): open one to carry on, or delete it ----
     let drafts = [];

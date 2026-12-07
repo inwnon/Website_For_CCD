@@ -1,6 +1,7 @@
-// แจ้งเตือนบนอุปกรณ์นี้ (Web Push): a switch put into every [data-push] element (inbox.html notify dialog, calendar.html
-// bell dialog). Turning it on registers sw.js, asks the browser's permission and sends the subscription to
-// /api/push/subscribe (push.mjs). Hidden for accounts without notices (external). Needs auth.js (window.api).
+// แจ้งเตือนบนอุปกรณ์นี้ (Web Push): a switch put into every [data-push] element (bell.js loads this file after its panel,
+// whose footer has [data-push="compact"]: one row, the hint only when the switch cannot be used). Turning it on registers
+// sw.js, asks the browser's permission and sends the subscription to /api/push/subscribe (push.mjs). Hidden for
+// accounts without phone notices (external). Needs auth.js (window.api).
 // iPhone/iPad deliver push only to the site added to the Home Screen (iOS 16.4+), so there it says how.
 (function () {
   const slots = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-push]'));
@@ -15,6 +16,19 @@
   const current = async () => (supported ? (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription() : null) || null;
 
   function build(slot, i) {
+    if (slot.dataset.push === 'compact') {
+      slot.innerHTML = `
+        <div class="flex flex-wrap items-center gap-x-1">
+          <label class="flex min-h-11 cursor-pointer items-center gap-3 text-[13px] text-ink2">
+            <span class="switch"><input type="checkbox" aria-describedby="pushHint${i}"><span class="track"></span><span class="knob"></span></span>
+            <span>แจ้งเตือนบนอุปกรณ์นี้</span>
+          </label>
+          <button type="button" class="hover-fill press t-quick h-11 rounded-full px-3 text-[13px] font-medium text-royal" hidden>ทดสอบ</button>
+        </div>
+        <p class="pb-2 text-[12px] leading-[1.6] text-ink2" id="pushHint${i}"></p>`;
+      const test = slot.querySelector('button');
+      return { input: slot.querySelector('input'), hint: slot.querySelector(`#pushHint${i}`), testRow: test, test, compact: true };
+    }
     slot.innerHTML = `
       <label class="flex cursor-pointer items-center gap-4 rounded-2xl bg-surface2/70 px-4 py-3">
         <span class="min-w-0 flex-1">
@@ -26,7 +40,7 @@
       <div class="mt-2 flex justify-end" hidden>
         <button type="button" class="press t-quick h-11 rounded-2xl border border-line px-4 font-display text-[15px] font-medium hover:-translate-y-0.5">ส่งการแจ้งเตือนทดสอบ</button>
       </div>`;
-    return { input: slot.querySelector('input'), hint: slot.querySelector(`#pushHint${i}`), testRow: slot.querySelector('div[hidden]'), test: slot.querySelector('button') };
+    return { input: slot.querySelector('input'), hint: slot.querySelector(`#pushHint${i}`), testRow: slot.querySelector('div[hidden]'), test: slot.querySelector('button'), compact: false };
   }
   const views = [...slots].map((s, i) => ({ slot: s, ...build(s, i) }));
   const say = (text) => views.forEach((v) => { v.hint.textContent = text; });
@@ -34,7 +48,7 @@
   async function paint() {
     const sub = await current().catch(() => null);
     const on = !!sub && Notification.permission === 'granted';
-    let hint = 'งานที่ได้รับมอบหมาย เตือนก่อนวันงาน และคำขอใช้บริการ เด้งที่หน้าจอทันที';
+    let hint = 'ทุกเรื่องในการแจ้งเตือน (กระดิ่ง) เด้งที่หน้าจอทันที';
     let disabled = false;
     if (!supported) {
       disabled = true;
@@ -43,7 +57,7 @@
       disabled = true;
       hint = 'เบราว์เซอร์ปิดการแจ้งเตือนของเว็บนี้ไว้ เปิดได้ที่การตั้งค่าเว็บไซต์ของเบราว์เซอร์';
     } else if (on) hint = 'เปิดอยู่ ' + hint;
-    views.forEach((v) => { v.input.checked = on; v.input.disabled = disabled; v.testRow.hidden = !on; });
+    views.forEach((v) => { v.input.checked = on; v.input.disabled = disabled; v.testRow.hidden = !on; v.hint.hidden = v.compact && !disabled; });
     say(hint);
   }
 

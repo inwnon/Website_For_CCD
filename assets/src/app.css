@@ -139,3 +139,38 @@
 .nav-drawer.is-in::backdrop { opacity: 1; }
 html:has(.nav-drawer[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .nav-drawer, .nav-drawer::backdrop { transition: none; } }
+
+/* การแจ้งเตือน (bell.js): the bell, its count, and the panel under it; phones get the panel full screen */
+.bell-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 9999px; background: rgb(var(--surface-2)); color: rgb(var(--ink)); transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+.bell-btn[hidden] { display: none; }
+.bell-btn:hover { transform: translateY(-2px); color: rgb(var(--royal)); }
+.bell-btn:active { transform: scale(.94); }
+.bell-btn:focus-visible { outline: 3px solid rgb(var(--focus)); outline-offset: 2px; }
+.bell-btn[aria-expanded="true"] { background: rgb(var(--royal)); color: #fff; }
+.dark .bell-btn[aria-expanded="true"] { color: rgb(var(--bg)); }
+.bell-n { position: absolute; top: -4px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 9999px; border: 2px solid rgb(var(--shell)); background: rgb(var(--red)); color: #fff; font: 600 12px/18px Kanit, "Noto Sans Thai", sans-serif; text-align: center; }
+.dark .bell-n { color: rgb(var(--bg)); }
+.bell-dlg {
+  position: fixed; inset: auto; margin: 0; padding: 0; width: min(440px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px);
+  border: 1px solid rgb(var(--line)); border-radius: 20px; background: rgb(var(--shell)); color: rgb(var(--ink)); overflow: hidden;
+  box-shadow: 0 2px 4px rgb(27 37 96 / .06), 0 24px 56px -16px rgb(38 66 200 / .3);
+}
+.bell-dlg[open] { display: flex; flex-direction: column; animation: bellIn .3s cubic-bezier(.22, 1, .36, 1); }
+.bell-dlg::backdrop { background: transparent; }
+@keyframes bellIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+@media (max-width: 639px) {
+  .bell-dlg { inset: 0; width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  html:has(.bell-dlg[open]) { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .bell-dlg[open] { animation: none; } }
+/* On/off switch (also in desk.css for the back office): the bell's settings and this device's switch on every page */
+.switch { position: relative; width: 52px; height: 30px; flex-shrink: 0; }
+.switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; z-index: 1; margin: 0; }
+.switch .track { position: absolute; inset: 0; border-radius: 9999px; background: rgb(var(--line)); }
+.switch .track::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--grad); opacity: 0; transition: opacity .25s cubic-bezier(.22, 1, .36, 1); }
+.switch .knob { position: absolute; top: 3px; left: 3px; z-index: 1; width: 24px; height: 24px; border-radius: 9999px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+.switch input:checked ~ .track::after { opacity: 1; }
+.switch input:checked ~ .knob { transform: translateX(22px); }
+.switch input:disabled { cursor: not-allowed; }
+.switch:has(input:disabled) { opacity: .55; }
+.switch:has(input:focus-visible) { outline: 3px solid rgb(var(--focus)); outline-offset: 3px; border-radius: 9999px; }

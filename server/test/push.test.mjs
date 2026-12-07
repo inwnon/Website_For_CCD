@@ -72,6 +72,9 @@ describe('การเข้ารหัสและลายเซ็น', () =
     assert.equal(urlOf('request.new', 'r 1'), '/requests.html?id=r%201');
     assert.equal(urlOf('access.new', '3'), '/requests.html');
     assert.equal(urlOf('feedback.new', '3'), '/pr.html?feedback');
+    assert.equal(urlOf('news.revise', 'N-1'), '/inbox.html?ref=N-1');
+    assert.equal(urlOf('news.message', 'N-1'), '/messages.html?ref=N-1');
+    assert.equal(urlOf('pr.new', 'N-1'), '/pr.html?ref=N-1');
   });
 });
 

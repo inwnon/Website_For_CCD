@@ -31,7 +31,7 @@
     .st-cancelled { background: rgb(var(--surface-2)); color: rgb(var(--ink-2)); }
     .seg[aria-pressed="true"] { background: rgb(var(--shell)); color: rgb(var(--ink)); box-shadow: var(--shadow-raised); }
   </style>
-  <link rel="stylesheet" href="/assets/app.css?v=db9bd896cc">
+  <link rel="stylesheet" href="/assets/app.css?v=726f0b1baf">
   <script src="thai-date.js" defer></script>
 </head>
 <body class="app">
@@ -62,7 +62,6 @@
             <h1 class="font-display tight text-[26px] font-bold text-royal">คำขอใช้บริการ</h1>
             <p id="count" class="mt-1 text-[14px] text-ink2" aria-live="polite"></p>
           </div>
-          <button type="button" data-bell class="hover-fill press t-quick relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-line-strong"></button>
           <button id="add" type="button" class="bg-grad press t-spring inline-flex h-11 items-center gap-2 rounded-2xl px-5 font-display text-[15px] font-semibold text-white shadow-glow hover:-translate-y-0.5 max-sm:w-full max-sm:justify-center" hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ส่งคำขอ
           </button>
@@ -282,8 +281,6 @@
   <script src="auth.js"></script>
   <script src="arrivals.js"></script>
   <script src="desk.js"></script>
-  <script src="bell.js"></script>
-  <script src="push.js" defer></script>
   <script src="event-form.js"></script>
   <script>
     const { toast, dayTime } = DESK;
@@ -613,7 +610,7 @@
       } finally { btn.disabled = false; }
     }
 
-    // Notices about requests open here (bell.js); one about access rights shows the staff asking (PR) or nothing new
+    // Notices about requests open here (window.bellOpen, bell.js in the side bar); one about access rights shows the staff asking (PR) or nothing new
     function noteHere(n) {
       if (n.kind.startsWith('request.')) { openView({ id: n.refId }); return true; }
       if (!n.kind.startsWith('access.')) return false;
@@ -671,7 +668,7 @@
 
       if (state.reviews) loadAccess();
       window.onRequestArrivals = () => load();
-      BELL.start({ open: noteHere });
+      window.bellOpen = noteHere;
       await load();
       const id = new URLSearchParams(location.search).get('id');
       if (id) {
