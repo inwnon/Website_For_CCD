@@ -139,7 +139,6 @@
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l.9-4.6A8 8 0 1 1 21 12z"/>',
-    phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
     out: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l-5-5 5-5M5 12h12"/>',
@@ -237,16 +236,15 @@
     });
   }
 
-  // ข่าวของฉัน, กล่องข้อความ and ติดต่อเรา live in this menu only, not in the menu row
+  // ข่าวของฉัน and กล่องข้อความ live in this menu only, not in the menu row (ติดต่อเรา is in the menu row)
   const unreadBadge = (n) => (n ? `<span class="acct-n">${n}<span class="sr-only"> รายการใหม่</span></span>` : '');
-  const contactItem = () => item('contact.html', 'phone', 'ติดต่อเรา');
 
   function menuHtml(me) {
     const u = me.user;
     if (!u) {
       return `<div class="acct-intro"><p class="acct-name">ยังไม่ได้เข้าสู่ระบบ</p><p>เข้าสู่ระบบด้วยบัญชี Google เพื่อส่งข่าวถึงงานประชาสัมพันธ์ ติดตามงานที่ส่ง และอ่านข่าวภายในมหาวิทยาลัย</p></div>
         <a class="acct-cta" href="${esc(window.loginUrl())}">${svg(IC.in)}เข้าสู่ระบบ</a>
-        <div class="acct-grp acct-public">${themeRow()}${contactItem()}${item('privacy.html', 'shield', 'นโยบายความเป็นส่วนตัว')}</div>`;
+        <div class="acct-grp acct-public">${themeRow()}${item('privacy.html', 'shield', 'นโยบายความเป็นส่วนตัว')}</div>`;
     }
     const aff = affiliation(u);
     // askable: pages the user may ask for (they open on the request form)
@@ -263,7 +261,7 @@
       <div class="acct-grp">${item('inbox.html', 'inbox', 'ข่าวของฉัน')}${isDesk(u) ? '' : item('messages.html', 'chat', 'กล่องข้อความ', unreadBadge(me.messagesUnread))}${isDesk(u) ? item(ADD_NEWS, 'send', 'เพิ่มข่าว') : window.baseRole(u) !== 'external' ? item('submit.html', 'send', 'ส่งข่าว') : ''}</div>
       ${prTools}
       ${moduleTools}
-      <div class="acct-grp"><p class="acct-label">บัญชีและการตั้งค่า</p>${item('login.html?profile=1', 'edit', 'แก้ไขโปรไฟล์และสังกัด')}${item('#notify', 'bell', 'การแจ้งเตือนทางอีเมล')}${item('privacy.html#rights', 'shield', 'ข้อมูลส่วนบุคคลของฉัน')}${contactItem()}${themeRow()}</div>
+      <div class="acct-grp"><p class="acct-label">บัญชีและการตั้งค่า</p>${item('login.html?profile=1', 'edit', 'แก้ไขโปรไฟล์และสังกัด')}${item('#notify', 'bell', 'การแจ้งเตือนทางอีเมล')}${item('privacy.html#rights', 'shield', 'ข้อมูลส่วนบุคคลของฉัน')}${themeRow()}</div>
       <div class="acct-grp"><button type="button" class="acct-item danger" data-signout>${svg(IC.out)}<span>ออกจากระบบ</span></button></div>`;
   }
 
