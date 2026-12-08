@@ -111,7 +111,7 @@
     .tight { letter-spacing: -0.03em; }
     .bg-grad { background: var(--grad); }
 
-    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
       outline: 3px solid rgb(var(--focus));
       outline-offset: 3px;
     }
@@ -160,7 +160,7 @@
       *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/app.css?v=78a2a44988">
+  <link rel="stylesheet" href="/assets/app.css?v=8b3ab0ed0b">
 </head>
 
 <body class="min-h-screen">
@@ -221,7 +221,7 @@
     <div class="rounded-shell bg-shell px-shell pb-shelf pt-shell shadow-float">
       <div class="min-w-0">
         <h1 class="font-display tight text-[clamp(28px,3.2vw,40px)] font-bold text-royal">กล่องข้อความ</h1>
-        <p class="mt-1 text-[15px] text-ink2">คุยกับงานประชาสัมพันธ์เรื่องงานที่คุณส่ง เรียงตามข้อความล่าสุด</p>
+        <p id="sub" class="mt-1 text-[15px] text-ink2">คุยกับงานประชาสัมพันธ์เรื่องงานที่คุณส่ง เรียงตามข้อความล่าสุด</p>
       </div>
 
       <!-- Not signed in -->
@@ -250,6 +250,8 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>เริ่มคุย
             </button>
           </div>
+          <!-- PR team: all or only ยังไม่ได้อ่าน (paintFilters) -->
+          <div id="filters" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="แสดงบทสนทนา" hidden></div>
           <!-- เริ่มคุย: the user's work that has no messages yet -->
           <div id="picker" class="mt-3 rounded-card border border-line bg-surface p-3 shadow-float" hidden>
             <p id="pickerTitle" class="px-2 font-display text-[15px] font-semibold">เลือกงานที่ต้องการคุยกับ PR</p>
@@ -257,6 +259,7 @@
             <ul id="pickList" class="grid max-h-[320px] grid-cols-[minmax(0,1fr)] gap-1 overflow-y-auto" aria-labelledby="pickerTitle"></ul>
           </div>
           <ul id="list" class="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1" aria-label="บทสนทนา"></ul>
+          <p id="more" class="mt-3 px-3 text-[13px] text-ink2" hidden></p>
           <div id="empty" class="mt-3 flex flex-col items-center gap-3 rounded-card border-2 border-dashed border-line px-6 py-12 text-center" hidden>
             <p id="emptyTitle" class="font-display text-[17px] font-semibold"></p>
             <p id="emptyText" class="text-[14px] text-ink2"></p>
@@ -267,6 +270,8 @@
         <!-- Chat -->
         <section id="chat" class="flex min-w-0 flex-col rounded-card border border-line bg-surface shadow-float lg:sticky lg:top-[150px] lg:h-[calc(100dvh-310px)] lg:min-h-[440px]" aria-labelledby="cTitle" hidden></section>
         <div id="chatEmpty" class="hidden place-items-center rounded-card border-2 border-dashed border-line px-6 py-16 text-center text-[15px] text-ink2 lg:grid">เลือกบทสนทนาทางซ้าย หรือกด “เริ่มคุย” เพื่อคุยเรื่องงานที่ยังไม่มีข้อความ</div>
+        <!-- PR team, wide screens: the open work's details (narrower screens: ข้อมูลงาน in the chat header) -->
+        <aside id="info" class="hidden min-w-0 rounded-card border border-line bg-surface p-5 shadow-raised xl:sticky xl:top-[150px] xl:block" aria-labelledby="iTitle" hidden></aside>
       </div>
     </div>
   </main>
@@ -313,8 +318,16 @@
       revise: { label: 'ขอให้แก้ไข', cls: 'bg-red-soft text-brand' },
       published: { label: 'เผยแพร่แล้ว', cls: 'bg-sky-soft text-sky' },
     };
+    // The PR team's words, as in pr.html
+    const STATUS_PR = {
+      review: { label: 'รอตรวจ', cls: 'bg-purple-soft text-purple' },
+      writing: { label: 'PR กำลังเขียน', cls: 'bg-gold-soft text-gold' },
+      revise: { label: 'รอผู้ส่งแก้ไข', cls: 'bg-red-soft text-brand' },
+      published: { label: 'เผยแพร่แล้ว', cls: 'bg-sky-soft text-sky' },
+      rejected: { label: 'ลบแล้ว', cls: 'bg-surface2 text-ink2' },
+    };
     // Published with a later time: the story is not on the site yet (inbox.html says the same)
-    const statusOf = (s) => (s.status === 'published' && s.scheduledAt ? { label: 'ตั้งเวลาเผยแพร่', cls: 'bg-sky-soft text-sky' } : STATUS[s.status]);
+    const statusOf = (s) => (s.status === 'published' && s.scheduledAt ? { label: 'ตั้งเวลาเผยแพร่', cls: 'bg-sky-soft text-sky' } : (PR ? STATUS_PR : STATUS)[s.status]);
     const chip = (S) => `<span class="whitespace-nowrap rounded-full ${S.cls} px-2.5 font-display text-[12px] font-semibold leading-6">${S.label}</span>`;
 
     let profile = null;
@@ -326,7 +339,24 @@
     // Conversations: work with at least one message, newest message first
     const talks = () => subs.filter((s) => s.thread.length).sort((a, b) => new Date(last(b).at) - new Date(last(a).at));
 
+    // PR team (role pr or admin): every sender's work with messages from GET /api/pr/messages (the last message only,
+    // searched and filtered on the server), the open work in full from /api/pr/submissions/:ref (openSub). Replies go out
+    // as งานประชาสัมพันธ์ (addMessage in submissions.mjs). Unread = the last word is the sender's and no one in the team has
+    // opened it (the menu count: /api/me prMessagesUnread).
+    let PR = false;
+    let items = [], total = 0, unreadN = 0, filter = 'all', openSub = null, loadSeq = 0, opening = 0;
+    const isNewPr = (c) => c.unread && c.last.from === 'sender';
+
     async function load() { subs = (await api('/submissions')).submissions; }
+    // false: a newer search or filter asked meanwhile, so this answer is dropped
+    async function loadPr() {
+      const seq = ++loadSeq;
+      const p = new URLSearchParams({ ...(query ? { q: query } : {}), ...(filter === 'new' ? { unread: '1' } : {}) }).toString();
+      const r = await api(`/pr/messages${p ? `?${p}` : ''}`);
+      if (seq !== loadSeq) return false;
+      ({ items, total, unread: unreadN } = r);
+      return true;
+    }
     window.ME.then(async (m) => {
       if (!m.user) {
         $('#gate').hidden = false;
@@ -335,12 +365,21 @@
         return;
       }
       profile = m.user;
+      PR = m.user.role === 'pr' || m.user.role === 'admin';
+      if (PR) setupPr();
       $('#box').hidden = false;
-      try { await load(); } catch (err) {
+      try { await (PR ? loadPr() : load()); } catch (err) {
         $('#list').innerHTML = `<li class="rounded-card border border-dashed border-line p-6 text-center text-brand">โหลดข้อความไม่สำเร็จ: ${esc(err.message)}</li>`;
         return;
       }
       renderList();
+      if (PR) {
+        paintFilters();
+        // ?ref= may name any work, also one with no messages yet or past the latest 200 (pr.html links here)
+        if (current) open(current, false);
+        else if (!isMobile() && items.length) open(items[0].ref, false);
+        return;
+      }
       const all = talks();
       // ?ref= may name work with no messages yet (a conversation to start)
       if (current && subs.some((s) => s.ref === current)) open(current, false);
@@ -356,6 +395,7 @@
       if (document.hidden || !profile || refreshing) return;
       refreshing = true;
       try {
+        if (PR) { await refreshPr(); return; }
         const before = new Map(subs.map((s) => [s.ref, sig(s)]));
         try { await load(); } catch (e) { return; }
         if (subs.length === before.size && subs.every((s) => before.get(s.ref) === sig(s))) return;
@@ -377,11 +417,161 @@
       api(`/submissions/${encodeURIComponent(s.ref)}/read`, { method: 'POST' }).then(refreshBadge).catch(() => {});
     }
 
+    // ---- PR team ----
+    const sigPr = (c) => [c.status, c.scheduledAt, c.unread, c.count, c.last.at].join('|');
+    const sigSub = (s) => [s.status, s.scheduledAt, s.thread.length, s.thread.at(-1)?.at].join('|');
+    async function refreshPr() {
+      const before = new Map(items.map((c) => [c.ref, sigPr(c)]));
+      const n = unreadN;
+      try { if (!(await loadPr())) return; } catch (e) { return; }
+      const same = n === unreadN && items.length === before.size && items.every((c) => before.get(c.ref) === sigPr(c));
+      if (!same) { renderList(); paintFilters(); refreshBadge(); }
+      // The open work: asked again when its row changed, or every time when it has no row here (the list cannot tell)
+      const ref = current;
+      if (!openSub || $('#chat').hidden) return;
+      const c = items.find((x) => x.ref === ref);
+      if (c && before.get(ref) === sigPr(c)) return;
+      let d;
+      try { d = await api(`/pr/submissions/${encodeURIComponent(ref)}`); } catch (e) { return; }
+      if (ref !== current || !openSub) return;
+      const moved = sigSub(d.submission) !== sigSub(openSub.submission);
+      openSub = d;
+      if (isNewSub(d.submission)) markReadPr(d.submission);
+      if (moved) renderChat(d.submission);
+    }
+    // Opening work whose last word is the sender's and unread marks it read for the whole team (as pr.html does)
+    const isNewSub = (s) => s.unread && s.thread.at(-1)?.from === 'sender';
+    function markReadPr(s) {
+      s.unread = false;
+      const c = items.find((x) => x.ref === s.ref);
+      if (c) c.unread = false;
+      // Work PR deleted is not in the count
+      if (s.status !== 'rejected') unreadN = Math.max(0, unreadN - 1);
+      renderList(); paintFilters();
+      api(`/pr/submissions/${encodeURIComponent(s.ref)}/read`, { method: 'POST' }).then(refreshBadge).catch(() => {});
+    }
+    function setupPr() {
+      $('#sub').textContent = 'บทสนทนากับผู้ส่งทุกคน เรียงตามข้อความล่าสุด ตอบในนามงานประชาสัมพันธ์';
+      $('#q').placeholder = 'ค้นหาชื่องาน ผู้ส่ง หน่วยงาน หรือข้อความ';
+      $('#q').maxLength = 100;
+      $('#newBtn').hidden = true;
+      $('#box').classList.add('xl:grid-cols-[minmax(0,0.75fr)_minmax(0,1.2fr)_minmax(0,0.55fr)]');
+      $('#chatEmpty').classList.add('xl:col-span-2');
+      $('#chatEmpty').textContent = 'เลือกบทสนทนาทางซ้ายเพื่ออ่านและตอบผู้ส่ง';
+      $('#emptyCta').href = 'pr.html';
+      $('#emptyCta').textContent = 'ไปที่งานที่ส่งเข้ามา';
+      $('#filters').innerHTML = [['all', 'ทั้งหมด'], ['new', 'ยังไม่ได้อ่าน']].map(([id, label]) => `<button type="button" data-f="${id}" class="press t-quick inline-flex h-10 items-center gap-1.5 rounded-full px-4 font-display text-[14px] font-medium">${label}${id === 'new' ? '<span data-n class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" aria-hidden="true" hidden></span><span data-n-sr class="sr-only"></span>' : ''}</button>`).join('');
+      $('#filters').hidden = false;
+    }
+    // The buttons stay (keyboard focus stays on them); only their state and the count change
+    const ON = ['bg-royal', 'text-white', 'dark:text-bg', 'hover:opacity-90'], OFF = ['hover-fill', 'border', 'border-line-strong'];
+    function paintFilters() {
+      document.querySelectorAll('#filters [data-f]').forEach((b) => {
+        const on = b.dataset.f === filter;
+        b.setAttribute('aria-pressed', String(on));
+        ON.forEach((k) => b.classList.toggle(k, on));
+        OFF.forEach((k) => b.classList.toggle(k, !on));
+      });
+      // Screen readers hear "ยังไม่ได้อ่าน 3 บทสนทนา", not the digit run into the word
+      const n = $('#filters [data-n]');
+      if (!n) return;
+      n.textContent = String(unreadN);
+      n.hidden = !unreadN;
+      $('#filters [data-n-sr]').textContent = unreadN ? ` ${unreadN} บทสนทนา` : '';
+    }
+    async function reloadList() {
+      try { if (await loadPr()) { renderList(); paintFilters(); } } catch (err) { announce(`โหลดบทสนทนาไม่สำเร็จ: ${err.message}`); }
+    }
+    $('#filters').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-f]');
+      if (!b || b.dataset.f === filter) return;
+      filter = b.dataset.f;
+      paintFilters();
+      reloadList();
+    });
+    // First letter of the sender's name for the round badge: no title (นาย, ผศ.ดร. …) and no leading vowel
+    const initial = (n) => [...String(n || '').replace(/^(?:นางสาว|นาย|นาง|ผศ\.|รศ\.|ศ\.|อ\.|ดร\.|\s)+/, '')].find((ch) => !/[\sเแโใไ]/.test(ch))?.toUpperCase() || '?';
+    function renderListPr() {
+      const focused = document.activeElement?.closest?.('#list [data-ref]')?.dataset.ref;
+      $('#list').innerHTML = items.map((c) => {
+        const m = c.last, on = c.ref === current, fresh = isNewPr(c);
+        return `<li>
+          <button type="button" data-ref="${esc(c.ref)}" aria-current="${on}" class="press t-quick flex w-full items-start gap-3 rounded-2xl p-3 text-left ${on ? 'bg-royal-soft' : 'hover-fill'}">
+            <span class="mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${fresh ? 'bg-brand' : ''}" aria-hidden="true"></span>
+            <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-purple-soft font-display text-[17px] font-semibold text-purple" aria-hidden="true">${esc(initial(c.sender.name))}</span>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-baseline gap-2">
+                <span class="min-w-0 flex-1 truncate font-display text-[16px] ${fresh ? 'font-semibold' : 'font-medium'}">${esc(c.sender.name)}</span>
+                <span class="shrink-0 text-[12px] text-ink2">${stamp(m.at)}</span>
+              </span>
+              <span class="block truncate text-[13px] text-ink2">${esc(c.title)}</span>
+              <span class="block truncate text-[14px] ${fresh ? 'text-ink' : 'text-ink2'}">${m.from === 'pr' ? 'PR: ' : ''}${esc(m.text)}</span>
+              ${fresh ? '<span class="sr-only">ข้อความใหม่</span>' : ''}
+            </span>
+          </button>
+        </li>`;
+      }).join('');
+      if (focused) $(`#list [data-ref="${CSS.escape(focused)}"]`)?.focus();
+      $('#more').hidden = total <= items.length;
+      $('#more').textContent = `แสดง ${items.length} บทสนทนาล่าสุดจากทั้งหมด ${total} ค้นหาเพื่อดูบทสนทนาที่เก่ากว่า`;
+      $('#empty').hidden = items.length > 0;
+      if (items.length) return;
+      const [title, text] = query ? ['ไม่พบบทสนทนาที่ตรงกับคำค้น', 'ลองเปลี่ยนคำค้นหา']
+        : filter === 'new' ? ['ไม่มีบทสนทนาที่ยังไม่ได้อ่าน', 'อ่านข้อความจากผู้ส่งครบแล้ว']
+        : ['ยังไม่มีบทสนทนา', 'เมื่อผู้ส่งส่งข้อความถึงงานประชาสัมพันธ์ บทสนทนาจะแสดงที่นี่'];
+      $('#emptyTitle').textContent = title;
+      $('#emptyText').textContent = text;
+      $('#emptyCta').hidden = Boolean(query) || filter === 'new';
+    }
+    async function openPr(ref, fromClick) {
+      current = ref;
+      const seq = ++opening;
+      try { history.replaceState(null, '', `?ref=${encodeURIComponent(ref)}`); } catch (e) {}
+      renderList();
+      let d;
+      try { d = await api(`/pr/submissions/${encodeURIComponent(ref)}`); } catch (err) {
+        if (seq !== opening) return;
+        openSub = null; shown = null;
+        $('#info').hidden = true; $('#chatEmpty').hidden = true; $('#chat').hidden = false;
+        $('#chat').innerHTML = `<div class="grid flex-1 content-center justify-items-center gap-3 p-8 text-center">
+          <h2 id="cTitle" tabindex="-1" class="font-display text-[18px] font-semibold">เปิดบทสนทนาไม่สำเร็จ</h2>
+          <p class="text-[14px] text-ink2">${esc(err.message)}</p>
+          <button id="back" type="button" class="hover-fill press t-quick inline-flex h-11 items-center rounded-full border border-line-strong px-5 font-display text-[15px] font-medium">กลับไปที่รายการบทสนทนา</button>
+        </div>`;
+        $('#back').addEventListener('click', () => { closeChat(); $('#q').focus(); });
+        if (isMobile()) $('#listPane').hidden = true;
+        if (fromClick) $('#cTitle').focus();
+        return;
+      }
+      // Another conversation was picked while this one loaded
+      if (seq !== opening) return;
+      openSub = d;
+      if (isNewSub(d.submission)) markReadPr(d.submission);
+      renderChat(d.submission);
+      if (isMobile()) { $('#listPane').hidden = true; window.scrollTo({ top: $('#box').offsetTop - 120, behavior: fromClick ? 'smooth' : 'auto' }); }
+      if (fromClick) $('#cTitle').focus({ preventScroll: !isMobile() });
+    }
+    const dateTh = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ''); return m ? `${Number(m[3])} ${TH_MONTHS[m[2] - 1]} ${Number(m[1]) + 543}` : '—'; };
+    function infoHtml(s) {
+      const u = openSub.sender || {};
+      const role = u.role ? window.roleName(u) : '';
+      const S = statusOf(s);
+      const row = (k, v) => `<div><dt class="text-[12px] text-ink2">${k}</dt><dd class="text-[15px]">${v}</dd></div>`;
+      return `<dl class="grid gap-3">${row('สถานะ', S ? chip(S) : '—')}
+        ${row('ผู้ส่ง', `${esc(u.name || u.email || 'ผู้ส่ง')}${role ? ` <span class="text-[13px] text-ink2">(${esc(role)})</span>` : ''}`)}
+        ${row('หน่วยงาน', esc(s.unit || '—'))}
+        ${row('ส่งเมื่อ', s.sentAt ? `${day(s.sentAt)} ${hm(s.sentAt)}` : '—')}
+        ${row('วันที่จัดกิจกรรม', dateTh(s.fields?.eventDate))}</dl>`;
+    }
+    const openLink = (s, extra) => `<a href="pr.html?ref=${encodeURIComponent(s.ref)}" class="hover-fill press t-quick inline-flex h-11 items-center justify-center gap-2 rounded-full border border-line-strong px-4 font-display text-[14px] font-medium ${extra}">
+      เปิดงานนี้<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>`;
+
     // ---- Conversations ----
     function visible() {
       return talks().filter((s) => !query || [s.title, s.ref, ...s.thread.map((m) => m.text)].some((t) => String(t).toLowerCase().includes(query)));
     }
     function renderList() {
+      if (PR) return renderListPr();
       const list = visible();
       // Drawn again every few seconds: keyboard focus stays on the same conversation
       const focused = document.activeElement?.closest?.('#list [data-ref]')?.dataset.ref;
@@ -411,7 +601,14 @@
         $('#emptyCta').hidden = !nothing;
       }
     }
-    $('#q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); renderList(); });
+    // PR team: searched on the server, once typing pauses
+    let typing;
+    $('#q').addEventListener('input', (e) => {
+      query = e.target.value.trim().toLowerCase();
+      if (!PR) { renderList(); return; }
+      clearTimeout(typing);
+      typing = setTimeout(reloadList, 300);
+    });
     $('#list').addEventListener('click', (e) => {
       const b = e.target.closest('[data-ref]');
       if (b) open(b.dataset.ref, true);
@@ -445,6 +642,7 @@
     // ---- Chat ----
     function isMobile() { return matchMedia('(max-width: 1023px)').matches; }
     function open(ref, fromClick) {
+      if (PR) { openPr(ref, fromClick); return; }
       const s = subs.find((x) => x.ref === ref);
       if (!s) return;
       current = ref;
@@ -460,7 +658,11 @@
       current = null;
       try { history.replaceState(null, '', location.pathname); } catch (e) {}
       shown = null;
+      openSub = null;
+      opening++;
       $('#chat').hidden = true;
+      $('#info').hidden = true;
+      $('#chatEmpty').hidden = false;
       $('#listPane').hidden = false;
       renderList();
     }
@@ -470,18 +672,21 @@
     function renderChat(s) {
       const S = statusOf(s);
       const box = $('#replyText');
-      const keep = shown === s.ref && box ? { text: box.value, focus: document.activeElement === box, start: box.selectionStart, end: box.selectionEnd } : null;
+      const keep = shown === s.ref && box ? { text: box.value, focus: document.activeElement === box, start: box.selectionStart, end: box.selectionEnd, info: $('#chat details')?.open } : null;
+      // PR team: their own messages on the right, under the name the sender sees
+      const who = PR ? openSub.sender?.name || openSub.sender?.email || 'ผู้ส่ง' : '';
+      const nameOf = (me, m) => (PR ? (me ? 'งานประชาสัมพันธ์' : m.name || who) : me ? 'คุณ' : m.name || 'งานประชาสัมพันธ์');
       let prev = '';
       const rows = s.thread.map((m) => {
         const d = day(m.at), sep = d !== prev ? `<li class="py-1 text-center text-[12px] font-medium text-ink2">${d}</li>` : '';
         prev = d;
-        const me = m.from === 'me';
+        const me = m.from === (PR ? 'pr' : 'me');
         return `${sep}<li class="bubble flex ${me ? 'justify-end' : ''}">
           <div class="max-w-[85%] sm:max-w-[75%]">
             <div class="rounded-2xl px-4 py-2.5 ${me ? 'rounded-br-md bg-royal-soft' : 'rounded-bl-md border border-line bg-shell'}">
               <p class="whitespace-pre-line break-words text-[15px]">${esc(m.text)}</p>
             </div>
-            <p class="mt-1 px-1 text-[12px] text-ink2 ${me ? 'text-right' : ''}">${me ? 'คุณ' : esc(m.name || 'งานประชาสัมพันธ์')} · ${hm(m.at)}</p>
+            <p class="mt-1 px-1 text-[12px] text-ink2 ${me ? 'text-right' : ''}">${esc(nameOf(me, m))} · ${hm(m.at)}</p>
           </div>
         </li>`;
       }).join('');
@@ -495,25 +700,39 @@
           <div class="min-w-0 flex-1">
             <h2 id="cTitle" tabindex="-1" class="truncate font-display text-[18px] font-semibold">${esc(s.title)}</h2>
             <p class="flex flex-wrap items-center gap-x-2 text-[13px] text-ink2">${esc(s.ref)}${S ? chip(S) : ''}</p>
+            ${PR ? `<p class="truncate text-[13px] text-ink2">${esc(who)}${s.unit ? ` · ${esc(s.unit)}` : ''}</p>` : ''}
           </div>
-          <a href="inbox.html?ref=${encodeURIComponent(s.ref)}" class="hover-fill press t-quick inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line-strong px-4 font-display text-[14px] font-medium max-sm:w-full">
+          ${PR ? `<details class="group w-full xl:hidden"${keep?.info ? ' open' : ''}>
+            <summary class="hover-fill press t-quick inline-flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line-strong px-4 font-display text-[14px] font-medium [&::-webkit-details-marker]:hidden">ข้อมูลงาน
+              <svg class="t-quick group-open:rotate-180" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="mt-3">${infoHtml(s)}${openLink(s, 'mt-4 w-full')}</div>
+          </details>` : `<a href="inbox.html?ref=${encodeURIComponent(s.ref)}" class="hover-fill press t-quick inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line-strong px-4 font-display text-[14px] font-medium max-sm:w-full">
             ดูงานในข่าวของฉัน
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-          </a>
+          </a>`}
         </div>
-        <ol id="thread" class="grid flex-1 content-start gap-3 bg-surface2 px-4 py-4 sm:px-5 lg:overflow-y-auto" aria-label="ข้อความ" tabindex="0">${rows || '<li class="py-8 text-center text-[14px] text-ink2">ยังไม่มีข้อความเรื่องงานนี้ พิมพ์ข้อความแรกถึง PR ด้านล่าง</li>'}</ol>
+        <ol id="thread" class="grid flex-1 content-start gap-3 bg-surface2 px-4 py-4 sm:px-5 lg:overflow-y-auto" aria-label="ข้อความ" tabindex="0">${rows || `<li class="py-8 text-center text-[14px] text-ink2">ยังไม่มีข้อความเรื่องงานนี้ พิมพ์ข้อความแรกถึง${PR ? 'ผู้ส่ง' : ' PR '}ด้านล่าง</li>`}</ol>
         <form id="reply" class="border-t border-line px-4 py-3 sm:px-5" novalidate>
-          <label for="replyText" class="sr-only">ข้อความถึง PR</label>
+          ${PR ? `<p id="replyAs" class="mb-1.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-ink2">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+            ตอบในนาม <strong class="font-semibold text-ink">งานประชาสัมพันธ์</strong> ผู้ส่งไม่เห็นชื่อคุณ</p>` : ''}
+          <label for="replyText" class="sr-only">${PR ? `ข้อความถึง ${esc(who)}` : 'ข้อความถึง PR'}</label>
           <div class="flex items-end gap-2">
-            <textarea id="replyText" rows="2" maxlength="2000" placeholder="พิมพ์ข้อความถึง PR" class="field min-w-0 flex-1 resize-y rounded-2xl px-4 py-2.5 text-[15px]" aria-describedby="replyError"></textarea>
+            <textarea id="replyText" rows="2" maxlength="2000" placeholder="${PR ? `พิมพ์ข้อความถึง ${esc(who)}` : 'พิมพ์ข้อความถึง PR'}" class="field min-w-0 flex-1 resize-y rounded-2xl px-4 py-2.5 text-[15px]" aria-describedby="${PR ? 'replyAs ' : ''}replyError"></textarea>
             <button type="submit" class="bg-grad press t-spring inline-flex h-11 shrink-0 items-center rounded-full px-5 font-display text-[15px] font-semibold text-white shadow-glow hover:-translate-y-0.5">ส่ง</button>
           </div>
           <p id="replyError" class="mt-1 text-[14px] font-medium text-brand" hidden>พิมพ์ข้อความก่อนส่ง</p>
         </form>`;
       shown = s.ref;
+      if (PR) {
+        $('#info').innerHTML = `<h2 id="iTitle" class="font-display text-[16px] font-semibold">ข้อมูลงาน</h2>
+          <p class="mb-3 text-[13px] text-ink2">${esc(s.ref)}</p>${infoHtml(s)}${openLink(s, 'mt-5 w-full')}`;
+        $('#info').hidden = false;
+      }
       const thread = $('#thread');
       thread.scrollTop = thread.scrollHeight;
-      $('#back').addEventListener('click', () => { closeChat(); ($(`[data-ref="${CSS.escape(s.ref)}"]`) || $('#newBtn')).focus(); });
+      $('#back').addEventListener('click', () => { closeChat(); ($(`[data-ref="${CSS.escape(s.ref)}"]`) || $(PR ? '#q' : '#newBtn')).focus(); });
       const form = $('#reply');
       const input = $('#replyText');
       if (keep) {
@@ -531,11 +750,23 @@
         if (!text) { $('#replyError').textContent = 'พิมพ์ข้อความก่อนส่ง'; $('#replyError').hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
         btn.disabled = true;
         try {
-          const r = await api(`/submissions/${encodeURIComponent(s.ref)}/messages`, { method: 'POST', body: { text } });
-          subs = subs.map((x) => (x.ref === s.ref ? r.submission : x));
-          input.value = '';
-          renderList(); renderChat(r.submission);
+          const r = await api(`/${PR ? 'pr/' : ''}submissions/${encodeURIComponent(s.ref)}/messages`, { method: 'POST', body: { text } });
+          // The box as it is now (a refresh while sending may have drawn the form again with this text in it),
+          // unless another conversation is open by now
+          const live = shown === s.ref ? $('#replyText') : null;
+          if (live) live.value = '';
           announce('ส่งข้อความแล้ว');
+          if (PR) {
+            reloadList(); // the conversation moves to the top
+            // Another conversation was opened while this one was sending
+            if (current !== s.ref) return;
+            openSub = r;
+          } else {
+            subs = subs.map((x) => (x.ref === s.ref ? r.submission : x));
+            renderList();
+            if (current !== s.ref) return;
+          }
+          renderChat(r.submission);
           $('#replyText').focus();
         } catch (err) {
           btn.disabled = false;

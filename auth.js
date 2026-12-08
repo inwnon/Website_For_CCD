@@ -1,6 +1,6 @@
 // Signed-in state shared by every page
 // - window.api(path, { method, body }): calls /api, returns the JSON or throws an Error with .status and .details
-// - window.ME: Promise of { user, unread, messagesUnread, prUnread, devLogin } from the server session (user is null when signed out)
+// - window.ME: Promise of { user, unread, messagesUnread, prUnread, prMessagesUnread, devLogin } from the server session (user is null when signed out)
 // - Header: an element with id="login" becomes the account menu (profile, inbox, PR tools, settings, theme, sign out),
 //   with the bell (การแจ้งเตือน, bell.js) before it once signed in; bell.js is loaded here for a signed-in user on any page
 // - window.loginUrl(next), window.devLogin(as)
@@ -253,7 +253,7 @@
     const modLabel = modules.every((m) => m.id === 'requests') ? 'ส่งคำของานสื่อสารองค์กร' : 'งานสื่อสารองค์กร';
     const moduleTools = modules.length ? `<div class="acct-grp"><p class="acct-label">${modLabel}</p>${modules.map((m) => `<a class="acct-item" href="${m.href}">${svg(m.icon)}<span>${m.label}</span>${m.id === 'requests' && me.requestsPending ? `<span class="acct-n">${me.requestsPending}<span class="sr-only"> คำขอรอพิจารณา</span></span>` : ''}</a>`).join('')}</div>` : '';
     const prTools = u.role === 'pr' || u.role === 'admin'
-      ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr.html', 'desk', 'งานที่ส่งเข้ามา', me.prUnread ? `<span class="acct-n">${me.prUnread}<span class="sr-only"> งานใหม่</span></span>` : '')}${item('pr-news.html', 'news', 'จัดการข่าว')}${item('pr-collections.html', 'book', 'อัลบั้มข่าว')}${item('report.html', 'chart', 'รายงาน')}${u.role === 'admin' ? item('chanon.html', 'gear', 'ตั้งค่าระบบ') : ''}</div>`
+      ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr.html', 'desk', 'งานที่ส่งเข้ามา', me.prUnread ? `<span class="acct-n">${me.prUnread}<span class="sr-only"> งานใหม่</span></span>` : '')}${item('messages.html', 'chat', 'กล่องข้อความ', unreadBadge(me.prMessagesUnread))}${item('pr-news.html', 'news', 'จัดการข่าว')}${item('pr-collections.html', 'book', 'อัลบั้มข่าว')}${item('report.html', 'chart', 'รายงาน')}${u.role === 'admin' ? item('chanon.html', 'gear', 'ตั้งค่าระบบ') : ''}</div>`
       : u.role === 'coordinator' ? `<div class="acct-grp">${item('report.html', 'chart', 'รายงานของหน่วยงาน')}</div>`
       : u.role === 'intern' ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr-import.html', 'news', 'นำเข้าข่าวย้อนหลัง')}</div>` : '';
     return `<div class="acct-id"><span class="acct-av">${avatar(u)}</span><div style="min-width:0"><p class="acct-name">${esc(u.name || u.email)}</p>${u.name ? `<p class="acct-mail">${esc(u.email)}</p>` : ''}<span class="acct-role">${esc(roleName(u))}${aff ? ` ${esc(aff)}` : ''}</span></div></div>

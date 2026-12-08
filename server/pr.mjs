@@ -1,6 +1,7 @@
 // PR desk — everything here needs role pr or admin (pr.html)
 // - GET    /api/pr/submissions?status=&type=&q=&unread=1&limit=&offset=   list + counts per status
 // - GET    /api/pr/submissions/:ref                    full item, sender profile, published story
+// - GET    /api/pr/messages?q=&unread=1                 กล่องข้อความ: work with messages, newest message first
 // - POST   /api/pr/submissions/:ref/unpublish          ยกเลิกการเผยแพร่: the story leaves the site, the work goes back to รอตรวจ;
 //          publishing it again updates the same story (same link, reads and history kept)
 // - POST   /api/pr/submissions/:ref/status             { status: review|writing|revise|rejected, message }
@@ -16,7 +17,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Router } from 'express';
-import { prUnreadCount, publicUser, requestsPendingCount, requirePr } from './auth.mjs';
+import { prMessagesUnreadCount, prUnreadCount, publicUser, requestsPendingCount, requirePr } from './auth.mjs';
 import { one, query, tx } from './db.mjs';
 import { abs, publishImage, removeMedia } from './files.mjs';
 import { HttpError, offsetOf, str } from './http.mjs';
@@ -63,6 +64,38 @@ router.get('/pr/arrivals', async (req, res) => {
     now, unread: await prUnreadCount(), requestsPending: await requestsPendingCount(),
     items: rows.map((r) => ({ ref: r.ref, type: r.type, title: r.title, unit: r.unit, again: r.kind === 'resent', at: r.at, sender: r.sender })),
     requests: asks.map(ask), waiting: waiting.map(ask),
+  });
+});
+
+// กล่องข้อความ (messages.html): every sender's work with messages but what PR deleted, newest message first, the latest 200.
+// unread = what /api/me prMessagesUnread counts; total = all that match, more than the items when there are over 200.
+router.get('/pr/messages', async (req, res) => {
+  const q = str(req.query.q, 100, 'คำค้น');
+  const params = [];
+  const where = ["s.status <> 'rejected'"];
+  if (q) {
+    params.push(`%${q}%`);
+    where.push(`(s.title ilike $1 or s.ref ilike $1 or s.unit ilike $1 or u.name ilike $1
+      or exists (select 1 from messages x where x.submission_id = s.id and x.body ilike $1))`);
+  }
+  if (req.query.unread === '1') where.push("s.pr_unread and m.side = 'sender'");
+  const [rows, unread] = await Promise.all([query(
+    `select s.ref, s.type, s.title, s.status, s.unit, s.pr_unread, coalesce(nullif(u.name, ''), u.email) sender_name, u.role sender_role,
+       m.side, m.body, m.created_at, m.n,
+       (select n.published_at from news n where n.id = s.news_id and s.status = 'published' and n.published_at > now()) scheduled_at,
+       count(*) over ()::int total
+     from submissions s join users u on u.id = s.sender_id
+     join lateral (select side, left(body, 160) body, created_at, id, count(*) over ()::int n from messages
+       where submission_id = s.id order by created_at desc, id desc limit 1) m on true
+     where ${where.join(' and ')}
+     order by m.created_at desc, m.id desc limit 200`, params), prMessagesUnreadCount()]);
+  res.json({
+    total: rows.rows[0]?.total ?? 0, unread,
+    items: rows.rows.map((s) => ({
+      ref: s.ref, type: s.type, status: s.status, title: s.title, unit: s.unit, unread: s.pr_unread, count: s.n,
+      sender: { name: s.sender_name, role: s.sender_role }, last: { from: s.side, text: s.body, at: s.created_at },
+      ...(s.scheduled_at ? { scheduledAt: s.scheduled_at } : {}),
+    })),
   });
 });
 
