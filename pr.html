@@ -284,7 +284,7 @@
     .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
   </style>
   <script src="thai-date.js" defer></script>
-  <link rel="stylesheet" href="/assets/app.css?v=a6c24cdeee">
+  <link rel="stylesheet" href="/assets/app.css?v=78a2a44988">
 </head>
 
 <body class="app">
@@ -1080,7 +1080,6 @@
       d.classList.remove('hidden');
       d.classList.add('flex');
       $('#detailEmpty').hidden = true;
-      const canReply = s.status !== 'published';
       const fileCount = s.files.length;
       const tabs = [['info', 'รายละเอียด', ''], ['files', 'ไฟล์แนบ', fileCount], ['msg', 'ข้อความ', s.thread.length], ['log', 'ประวัติ', '']];
       d.innerHTML = `
@@ -1108,7 +1107,7 @@
           ${tab === 'info' ? infoHtml(s) : tab === 'files' ? filesHtml(s) : tab === 'msg' ? threadHtml(s) : historyHtml(s)}
         </div>
 
-        ${tab === 'msg' && canReply ? `
+        ${tab === 'msg' ? `
         <form id="reply" class="shrink-0 border-t border-line px-5 py-3 sm:px-6" novalidate>
           <label for="replyText" class="sr-only">ข้อความถึงผู้ส่ง</label>
           <div class="flex items-end gap-2">
@@ -1139,9 +1138,11 @@
         $('#replyText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) form.requestSubmit(); });
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
+          const b = form.querySelector('[type=submit]');
+          // Ctrl+Enter submits even while the button is disabled: one message at a time
+          if (b.disabled) return;
           const text = $('#replyText').value.trim();
           if (!text) { $('#replyError').hidden = false; $('#replyText').setAttribute('aria-invalid', 'true'); $('#replyText').focus(); return; }
-          const b = form.querySelector('[type=submit]');
           b.disabled = true;
           try {
             detailData = await api(`/pr/submissions/${encodeURIComponent(s.ref)}/messages`, { method: 'POST', body: { text } });

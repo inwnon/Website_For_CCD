@@ -160,7 +160,7 @@
       *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/app.css?v=a6c24cdeee">
+  <link rel="stylesheet" href="/assets/app.css?v=78a2a44988">
 </head>
 
 <body class="min-h-screen">
@@ -240,10 +240,21 @@
       <div id="box" class="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)]" hidden>
         <!-- Conversations: one per work that has messages -->
         <div id="listPane" class="min-w-0">
-          <div class="relative">
-            <label for="q" class="sr-only">ค้นหาบทสนทนา</label>
-            <svg class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="q" type="search" placeholder="ค้นหาชื่องานหรือข้อความ" class="field h-11 w-full rounded-full pl-11 pr-4 text-[15px]">
+          <div class="flex gap-2">
+            <div class="relative min-w-0 flex-1">
+              <label for="q" class="sr-only">ค้นหาบทสนทนา</label>
+              <svg class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="q" type="search" placeholder="ค้นหาชื่องานหรือข้อความ" class="field h-11 w-full rounded-full pl-11 pr-4 text-[15px]">
+            </div>
+            <button id="newBtn" type="button" aria-expanded="false" aria-controls="picker" class="bg-grad press t-spring inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 font-display text-[15px] font-semibold text-white shadow-glow hover:-translate-y-0.5">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>เริ่มคุย
+            </button>
+          </div>
+          <!-- เริ่มคุย: the user's work that has no messages yet -->
+          <div id="picker" class="mt-3 rounded-card border border-line bg-surface p-3 shadow-float" hidden>
+            <p id="pickerTitle" class="px-2 font-display text-[15px] font-semibold">เลือกงานที่ต้องการคุยกับ PR</p>
+            <p class="px-2 pb-2 text-[13px] text-ink2">งานที่ยังไม่มีข้อความ</p>
+            <ul id="pickList" class="grid max-h-[320px] grid-cols-[minmax(0,1fr)] gap-1 overflow-y-auto" aria-labelledby="pickerTitle"></ul>
           </div>
           <ul id="list" class="mt-3 grid grid-cols-[minmax(0,1fr)] gap-1" aria-label="บทสนทนา"></ul>
           <div id="empty" class="mt-3 flex flex-col items-center gap-3 rounded-card border-2 border-dashed border-line px-6 py-12 text-center" hidden>
@@ -254,8 +265,8 @@
         </div>
 
         <!-- Chat -->
-        <section id="chat" class="flex min-w-0 flex-col rounded-card border border-line bg-surface shadow-float lg:sticky lg:top-[150px] lg:h-[calc(100dvh-170px)]" aria-labelledby="cTitle" hidden></section>
-        <div id="chatEmpty" class="hidden place-items-center rounded-card border-2 border-dashed border-line px-6 py-16 text-center text-[15px] text-ink2 lg:grid">เลือกบทสนทนาทางซ้ายเพื่ออ่านและตอบ</div>
+        <section id="chat" class="flex min-w-0 flex-col rounded-card border border-line bg-surface shadow-float lg:sticky lg:top-[150px] lg:h-[calc(100dvh-310px)] lg:min-h-[440px]" aria-labelledby="cTitle" hidden></section>
+        <div id="chatEmpty" class="hidden place-items-center rounded-card border-2 border-dashed border-line px-6 py-16 text-center text-[15px] text-ink2 lg:grid">เลือกบทสนทนาทางซ้าย หรือกด “เริ่มคุย” เพื่อคุยเรื่องงานที่ยังไม่มีข้อความ</div>
       </div>
     </div>
   </main>
@@ -302,6 +313,9 @@
       revise: { label: 'ขอให้แก้ไข', cls: 'bg-red-soft text-brand' },
       published: { label: 'เผยแพร่แล้ว', cls: 'bg-sky-soft text-sky' },
     };
+    // Published with a later time: the story is not on the site yet (inbox.html says the same)
+    const statusOf = (s) => (s.status === 'published' && s.scheduledAt ? { label: 'ตั้งเวลาเผยแพร่', cls: 'bg-sky-soft text-sky' } : STATUS[s.status]);
+    const chip = (S) => `<span class="whitespace-nowrap rounded-full ${S.cls} px-2.5 font-display text-[12px] font-semibold leading-6">${S.label}</span>`;
 
     let profile = null;
     let subs = [];
@@ -328,20 +342,40 @@
       }
       renderList();
       const all = talks();
-      if (current && all.some((s) => s.ref === current)) open(current, false);
+      // ?ref= may name work with no messages yet (a conversation to start)
+      if (current && subs.some((s) => s.ref === current)) open(current, false);
       else if (!isMobile() && all.length) open(all[0].ref, false);
     });
     document.querySelectorAll('[data-dev]').forEach((b) => b.addEventListener('click', () => window.devLogin(b.dataset.dev)));
 
-    // New replies from PR while the page is open: refresh when the tab comes back
-    document.addEventListener('visibilitychange', async () => {
-      if (document.hidden || !profile) return;
-      try { await load(); } catch (e) { return; }
-      renderList();
-      const s = subs.find((x) => x.ref === current);
-      if (s && !$('#chat').hidden && !$('#replyText')?.value) renderChat(s);
-    });
+    // New replies from PR while the page is open: every 20 s while the tab is in view, and when it comes back into view.
+    // Only what changed is drawn again; a reply being typed is kept (renderChat).
+    const sig = (s) => [s.status, s.scheduledAt, s.unread, s.thread.length, s.thread.at(-1)?.at].join('|');
+    let refreshing = false;
+    async function refresh() {
+      if (document.hidden || !profile || refreshing) return;
+      refreshing = true;
+      try {
+        const before = new Map(subs.map((s) => [s.ref, sig(s)]));
+        try { await load(); } catch (e) { return; }
+        if (subs.length === before.size && subs.every((s) => before.get(s.ref) === sig(s))) return;
+        const s = subs.find((x) => x.ref === current);
+        const inView = s && !$('#chat').hidden;
+        const moved = inView && before.get(s.ref) !== sig(s);
+        if (inView) markRead(s);
+        renderList();
+        if (moved) renderChat(s);
+        refreshBadge();
+      } finally { refreshing = false; }
+    }
+    setInterval(refresh, 20000);
+    document.addEventListener('visibilitychange', refresh);
     const refreshBadge = () => { window.ME = api('/me').catch(() => ({ user: null, unread: 0 })); window.renderAccountButton?.(); };
+    function markRead(s) {
+      if (!s.unread) return;
+      s.unread = false;
+      api(`/submissions/${encodeURIComponent(s.ref)}/read`, { method: 'POST' }).then(refreshBadge).catch(() => {});
+    }
 
     // ---- Conversations ----
     function visible() {
@@ -349,6 +383,8 @@
     }
     function renderList() {
       const list = visible();
+      // Drawn again every few seconds: keyboard focus stays on the same conversation
+      const focused = document.activeElement?.closest?.('#list [data-ref]')?.dataset.ref;
       $('#list').innerHTML = list.map((s) => {
         const m = last(s), on = s.ref === current, fresh = isNew(s);
         return `<li>
@@ -365,12 +401,13 @@
           </button>
         </li>`;
       }).join('');
+      if (focused) $(`#list [data-ref="${CSS.escape(focused)}"]`)?.focus();
       const none = !list.length;
       $('#empty').hidden = !none;
       if (none) {
         const nothing = !talks().length;
         $('#emptyTitle').textContent = nothing ? 'ยังไม่มีข้อความ' : 'ไม่พบบทสนทนาที่ตรงกับคำค้น';
-        $('#emptyText').textContent = nothing ? 'เมื่อคุณหรืองานประชาสัมพันธ์ส่งข้อความเรื่องงานที่ส่ง บทสนทนาจะแสดงที่นี่' : 'ลองเปลี่ยนคำค้นหา';
+        $('#emptyText').textContent = nothing ? 'กด “เริ่มคุย” เพื่อส่งข้อความถึงงานประชาสัมพันธ์เรื่องงานที่คุณส่ง' : 'ลองเปลี่ยนคำค้นหา';
         $('#emptyCta').hidden = !nothing;
       }
     }
@@ -380,16 +417,38 @@
       if (b) open(b.dataset.ref, true);
     });
 
+    // ---- เริ่มคุย: pick work that has no messages yet ----
+    function renderPicker() {
+      const fresh = subs.filter((s) => !s.thread.length);
+      $('#pickList').innerHTML = fresh.length ? fresh.map((s) => {
+        const S = statusOf(s);
+        return `<li>
+          <button type="button" data-pick="${esc(s.ref)}" class="hover-fill press t-quick flex w-full items-center gap-3 rounded-2xl p-2.5 text-left">
+            <span class="min-w-0 flex-1"><span class="block truncate font-display text-[15px] font-medium">${esc(s.title)}</span><span class="text-[13px] text-ink2">${esc(s.ref)}</span></span>
+            ${S ? chip(S) : ''}
+          </button>
+        </li>`;
+      }).join('') : `<li class="px-2 py-3 text-[14px] text-ink2">${subs.length ? 'ทุกงานของคุณมีบทสนทนาแล้ว เลือกจากรายการด้านล่างเพื่อคุยต่อ' : 'คุณยังไม่มีงานที่ส่ง เมื่อส่งงานแล้วจะเลือกคุยเรื่องงานนั้นได้ที่นี่'}</li>`;
+    }
+    function togglePicker(show) {
+      $('#picker').hidden = !show;
+      $('#newBtn').setAttribute('aria-expanded', String(show));
+      if (show) { renderPicker(); ($('#pickList [data-pick]') || $('#newBtn')).focus(); }
+    }
+    $('#newBtn').addEventListener('click', () => togglePicker($('#picker').hidden));
+    $('#pickList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pick]');
+      if (b) { togglePicker(false); open(b.dataset.pick, true); }
+    });
+    $('#picker').addEventListener('keydown', (e) => { if (e.key === 'Escape') { togglePicker(false); $('#newBtn').focus(); } });
+
     // ---- Chat ----
     function isMobile() { return matchMedia('(max-width: 1023px)').matches; }
     function open(ref, fromClick) {
       const s = subs.find((x) => x.ref === ref);
       if (!s) return;
       current = ref;
-      if (s.unread) {
-        s.unread = false;
-        api(`/submissions/${encodeURIComponent(s.ref)}/read`, { method: 'POST' }).then(refreshBadge).catch(() => {});
-      }
+      markRead(s);
       try { history.replaceState(null, '', `?ref=${encodeURIComponent(ref)}`); } catch (e) {}
       renderList();
       renderChat(s);
@@ -400,14 +459,18 @@
     function closeChat() {
       current = null;
       try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      shown = null;
       $('#chat').hidden = true;
       $('#listPane').hidden = false;
       renderList();
     }
 
+    // Work in the chat pane: drawing the same work again (new replies) keeps what the user is typing
+    let shown = null;
     function renderChat(s) {
-      const S = STATUS[s.status];
-      const canReply = s.status !== 'published';
+      const S = statusOf(s);
+      const box = $('#replyText');
+      const keep = shown === s.ref && box ? { text: box.value, focus: document.activeElement === box, start: box.selectionStart, end: box.selectionEnd } : null;
       let prev = '';
       const rows = s.thread.map((m) => {
         const d = day(m.at), sep = d !== prev ? `<li class="py-1 text-center text-[12px] font-medium text-ink2">${d}</li>` : '';
@@ -431,38 +494,46 @@
           </button>
           <div class="min-w-0 flex-1">
             <h2 id="cTitle" tabindex="-1" class="truncate font-display text-[18px] font-semibold">${esc(s.title)}</h2>
-            <p class="flex flex-wrap items-center gap-x-2 text-[13px] text-ink2">${esc(s.ref)}${S ? `<span class="whitespace-nowrap rounded-full ${S.cls} px-2.5 font-display text-[12px] font-semibold leading-6">${S.label}</span>` : ''}</p>
+            <p class="flex flex-wrap items-center gap-x-2 text-[13px] text-ink2">${esc(s.ref)}${S ? chip(S) : ''}</p>
           </div>
           <a href="inbox.html?ref=${encodeURIComponent(s.ref)}" class="hover-fill press t-quick inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line-strong px-4 font-display text-[14px] font-medium max-sm:w-full">
             ดูงานในข่าวของฉัน
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
           </a>
         </div>
-        <ol id="thread" class="grid flex-1 content-start gap-3 bg-surface2 px-4 py-4 sm:px-5 lg:overflow-y-auto" aria-label="ข้อความ" tabindex="0">${rows}</ol>
-        ${canReply ? `
+        <ol id="thread" class="grid flex-1 content-start gap-3 bg-surface2 px-4 py-4 sm:px-5 lg:overflow-y-auto" aria-label="ข้อความ" tabindex="0">${rows || '<li class="py-8 text-center text-[14px] text-ink2">ยังไม่มีข้อความเรื่องงานนี้ พิมพ์ข้อความแรกถึง PR ด้านล่าง</li>'}</ol>
         <form id="reply" class="border-t border-line px-4 py-3 sm:px-5" novalidate>
           <label for="replyText" class="sr-only">ข้อความถึง PR</label>
           <div class="flex items-end gap-2">
-            <textarea id="replyText" rows="2" maxlength="1000" placeholder="พิมพ์ข้อความถึง PR" class="field min-w-0 flex-1 resize-y rounded-2xl px-4 py-2.5 text-[15px]" aria-describedby="replyError"></textarea>
+            <textarea id="replyText" rows="2" maxlength="2000" placeholder="พิมพ์ข้อความถึง PR" class="field min-w-0 flex-1 resize-y rounded-2xl px-4 py-2.5 text-[15px]" aria-describedby="replyError"></textarea>
             <button type="submit" class="bg-grad press t-spring inline-flex h-11 shrink-0 items-center rounded-full px-5 font-display text-[15px] font-semibold text-white shadow-glow hover:-translate-y-0.5">ส่ง</button>
           </div>
           <p id="replyError" class="mt-1 text-[14px] font-medium text-brand" hidden>พิมพ์ข้อความก่อนส่ง</p>
-        </form>` : `<p class="border-t border-line px-5 py-4 text-[14px] text-ink2">งานนี้เผยแพร่แล้ว ตอบกลับในบทสนทนานี้ไม่ได้ ติดต่องานประชาสัมพันธ์ได้ที่หน้า <a href="contact.html" class="text-purple underline underline-offset-4 hover:text-ink">ติดต่อเรา</a></p>`}`;
+        </form>`;
+      shown = s.ref;
       const thread = $('#thread');
       thread.scrollTop = thread.scrollHeight;
-      $('#back').addEventListener('click', () => { closeChat(); $(`[data-ref="${CSS.escape(s.ref)}"]`)?.focus(); });
+      $('#back').addEventListener('click', () => { closeChat(); ($(`[data-ref="${CSS.escape(s.ref)}"]`) || $('#newBtn')).focus(); });
       const form = $('#reply');
-      if (!form) return;
-      $('#replyText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
+      const input = $('#replyText');
+      if (keep) {
+        input.value = keep.text;
+        if (keep.focus) { input.focus({ preventScroll: true }); input.setSelectionRange(keep.start, keep.end); }
+      }
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
+      input.addEventListener('input', () => { $('#replyError').hidden = true; input.removeAttribute('aria-invalid'); });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const text = $('#replyText').value.trim();
-        if (!text) { $('#replyError').textContent = 'พิมพ์ข้อความก่อนส่ง'; $('#replyError').hidden = false; $('#replyText').setAttribute('aria-invalid', 'true'); $('#replyText').focus(); return; }
         const btn = form.querySelector('[type=submit]');
+        // Ctrl+Enter submits even while the button is disabled: one message at a time
+        if (btn.disabled) return;
+        const text = input.value.trim();
+        if (!text) { $('#replyError').textContent = 'พิมพ์ข้อความก่อนส่ง'; $('#replyError').hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
         btn.disabled = true;
         try {
           const r = await api(`/submissions/${encodeURIComponent(s.ref)}/messages`, { method: 'POST', body: { text } });
           subs = subs.map((x) => (x.ref === s.ref ? r.submission : x));
+          input.value = '';
           renderList(); renderChat(r.submission);
           announce('ส่งข้อความแล้ว');
           $('#replyText').focus();
