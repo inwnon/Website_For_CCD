@@ -436,19 +436,22 @@
       if (ref !== current || !openSub) return;
       const moved = sigSub(d.submission) !== sigSub(openSub.submission);
       openSub = d;
-      if (isNewSub(d.submission)) markReadPr(d.submission);
+      if (isNewSub(d.submission)) readPr(d.submission);
       if (moved) renderChat(d.submission);
     }
-    // Opening work whose last word is the sender's and unread marks it read for the whole team (as pr.html does)
+    // Opening a conversation: read for the whole team when the last word is the sender's and unread (as pr.html does),
+    // and this person's ข้อความจากผู้ส่ง notices in the bell clear every time, also when a teammate read it first
     const isNewSub = (s) => s.unread && s.thread.at(-1)?.from === 'sender';
-    function markReadPr(s) {
-      s.unread = false;
-      const c = items.find((x) => x.ref === s.ref);
-      if (c) c.unread = false;
-      // Work PR deleted is not in the count
-      if (s.status !== 'rejected') unreadN = Math.max(0, unreadN - 1);
-      renderList(); paintFilters();
-      api(`/pr/submissions/${encodeURIComponent(s.ref)}/read`, { method: 'POST' }).then(refreshBadge).catch(() => {});
+    function readPr(s) {
+      if (isNewSub(s)) {
+        s.unread = false;
+        const c = items.find((x) => x.ref === s.ref);
+        if (c) c.unread = false;
+        // Work PR deleted is not in the count
+        if (s.status !== 'rejected') unreadN = Math.max(0, unreadN - 1);
+        renderList(); paintFilters();
+      }
+      api(`/pr/submissions/${encodeURIComponent(s.ref)}/read`, { method: 'POST', body: { messages: true } }).then(refreshBadge).catch(() => {});
     }
     function setupPr() {
       $('#sub').textContent = 'บทสนทนากับผู้ส่งทุกคน เรียงตามข้อความล่าสุด ตอบในนามงานประชาสัมพันธ์';
@@ -546,7 +549,7 @@
       // Another conversation was picked while this one loaded
       if (seq !== opening) return;
       openSub = d;
-      if (isNewSub(d.submission)) markReadPr(d.submission);
+      readPr(d.submission);
       renderChat(d.submission);
       if (isMobile()) { $('#listPane').hidden = true; window.scrollTo({ top: $('#box').offsetTop - 120, behavior: fromClick ? 'smooth' : 'auto' }); }
       if (fromClick) $('#cTitle').focus({ preventScroll: !isMobile() });

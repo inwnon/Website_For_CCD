@@ -5,6 +5,7 @@
 //   <div id="alertSlot"></div> in the side bar gets the on/off switch (kept in this browser)
 //   [data-arrivals-badge] gets the number of work the PR team has not read yet (the menu item งานที่ส่งเข้ามา);
 //   the red dot on the account button follows the same number
+//   [data-messages-badge] gets the number of those whose last message is the sender's (the menu item กล่องข้อความ)
 //   [data-requests-badge] gets the number of คำขอใช้บริการ waiting for the PR team (the menu item คำขอใช้บริการ)
 //   window.onArrivals(items) is called with the new work (pr.html refreshes its list)
 // A new คำขอใช้บริการ is the most urgent: a card in the middle of the screen with a louder chime that rings again until
@@ -15,7 +16,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let on = true;
   try { on = localStorage.getItem(KEY) !== 'off'; } catch (e) {}
-  let since = null, unseen = 0, unread = 0, pending = 0, timer = null;
+  let since = null, unseen = 0, unread = 0, messages = 0, pending = 0, timer = null;
   // The requests this browser has shown (id@time it came in): a request sent while no page was open is shown once on
   // the next page the PR team opens, then not again on every page after it
   const SEEN = 'deskSeenRequests';
@@ -164,6 +165,11 @@
       b.hidden = !unread;
       b.setAttribute('aria-label', `งานใหม่ ${unread} งาน`);
     });
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-messages-badge]')).forEach((b) => {
+      b.textContent = String(messages);
+      b.hidden = !messages;
+      b.setAttribute('aria-label', `ข้อความใหม่ ${messages} บทสนทนา`);
+    });
     /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-requests-badge]')).forEach((b) => {
       b.textContent = String(pending);
       b.hidden = !pending;
@@ -213,11 +219,15 @@
           }
         }
       }
-      if (r.unread !== unread) {
+      if (r.unread !== unread || r.messagesUnread !== messages) {
         unread = r.unread;
+        messages = r.messagesUnread || 0;
         paintCount();
         const me = await window.ME;
-        if (me && me.prUnread !== unread) { me.prUnread = unread; window.renderAccountButton?.(); }
+        if (me && (me.prUnread !== unread || me.prMessagesUnread !== messages)) {
+          Object.assign(me, { prUnread: unread, prMessagesUnread: messages });
+          window.renderAccountButton?.();
+        }
       }
       if (fresh.length) {
         unseen += fresh.length;
@@ -275,4 +285,6 @@
   });
   // desk.js calls this on every page: the switch is for the PR team only (no alerts ever reach anyone else)
   window.arrivalsRepaint = () => { if (team) { paintSwitch(); paintCount(); } };
+  // pr.html after reading or answering work: the counts now, not at the next 30-second question
+  window.arrivalsCheck = () => { if (team) check(); };
 })();

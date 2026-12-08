@@ -8,6 +8,7 @@
   const ROLE_TH = { pr: 'ทีม PR', admin: 'ผู้ดูแลระบบ', coordinator: 'ประชาสัมพันธ์หน่วยงาน', intern: 'นักศึกษาฝึกงาน สสอ.', secretary: 'เลขานุการผู้บริหาร', executive: 'ผู้บริหาร', staff: 'บุคลากร', student: 'นักศึกษา', external: 'บุคคลภายนอก' };
   const I = {
     inbox: '<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/>',
+    messages: '<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l.9-4.6A8 8 0 1 1 21 12z"/>',
     news: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
     collections: '<path d="M4 6h16M4 6v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6M4 6l2-3h12l2 3"/><path d="M9 11h6M9 15h4"/>',
     add: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
@@ -20,6 +21,7 @@
   /** @type {any[]} */
   const MENU = [
     { id: 'inbox', href: 'pr.html', label: 'งานที่ส่งเข้ามา', roles: ['pr', 'admin'] },
+    { id: 'messages', href: 'messages.html', label: 'กล่องข้อความ', roles: ['pr', 'admin'] },
     { id: 'news', href: 'pr-news.html', label: 'จัดการข่าว', roles: ['pr', 'admin'] },
     { id: 'collections', href: 'pr-collections.html', label: 'อัลบั้มข่าว', roles: ['pr', 'admin', 'intern'] },
     // เพิ่มข่าว: the PR team's own story of the day, live at once (pr-import.html?mode=add)
@@ -47,7 +49,7 @@
       ${signedIn ? '<button type="button" data-bell="row" class="nav-item t-quick mt-5 flex h-11 w-full items-center gap-3 rounded-2xl px-3 font-display text-[15px] font-medium max-lg:hidden" hidden></button>' : ''}
       <nav class="mt-7 grid gap-1" aria-label="เมนูหลังบ้าน">
         ${role ? items.map((m) => m.sep ? '<span class="my-3 border-t border-line" aria-hidden="true"></span>' : `
-          <a href="${m.href}" class="nav-item t-quick flex h-11 items-center gap-3 rounded-2xl px-3 font-display text-[15px] font-medium" ${m.id === page ? 'aria-current="true"' : ''}>${icon(m.id)}<span class="flex-1">${m.label}</span>${m.id === 'inbox' ? '<span data-arrivals-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : m.id === 'requests' ? '<span data-requests-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : ''}</a>`).join('') : ''}
+          <a href="${m.href}" class="nav-item t-quick flex h-11 items-center gap-3 rounded-2xl px-3 font-display text-[15px] font-medium" ${m.id === page ? 'aria-current="true"' : ''}>${icon(m.id)}<span class="flex-1">${m.label}</span>${m.id === 'inbox' ? '<span data-arrivals-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : m.id === 'messages' ? '<span data-messages-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : m.id === 'requests' ? '<span data-requests-badge class="rounded-full bg-brand px-1.5 text-[12px] font-semibold leading-5 text-white dark:text-bg" hidden></span>' : ''}</a>`).join('') : ''}
       </nav>
       <div class="mt-auto grid gap-3 pt-6">
         <div id="alertSlot"></div>

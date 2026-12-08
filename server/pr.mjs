@@ -8,7 +8,7 @@
 //   rejected = "ลบข่าว": hidden, not deleted. The sender no longer sees it and is not told; PR can move it back to review
 //   (also without telling the sender). It still counts in reports, and its files go with the retention rule.
 // - POST   /api/pr/submissions/:ref/messages           { text }
-// - POST   /api/pr/submissions/:ref/read
+// - POST   /api/pr/submissions/:ref/read               { messages: true } from messages.html: the conversation only
 // - PUT    /api/pr/submissions/:ref/edit               แก้ไขข่าว: PR's own version of work not yet published (pr_edit);
 //          the sender does not see it, publishing starts from it
 // - POST   /api/pr/submissions/:ref/publish            story fields → news row, status published
@@ -39,6 +39,7 @@ router.use('/pr', (req, res, next) => (/^\/(import|collections)(\/|$)/.test(req.
 
 // แจ้งเตือนงานใหม่ (arrivals.js): work sent or sent again since `since` (at most a day back), newest first, and the
 // server's time to ask from next, and unread: all work with something new for the PR team (the red badges).
+// messagesUnread: of those, the ones whose last message is the sender's (menu กล่องข้อความ).
 // The back-office pages ask every 30 seconds (a tab in the background every 90).
 router.get('/pr/arrivals', async (req, res) => {
   const now = new Date();
@@ -61,7 +62,7 @@ router.get('/pr/arrivals', async (req, res) => {
   const waiting = Number.isNaN(asked.getTime()) ? (await query(asksSql(false))).rows : [];
   const ask = (r) => ({ id: r.id, title: r.title, type: r.type, startAt: r.start_at, location: r.location, requester: r.requester, again: r.again, at: r.at });
   res.json({
-    now, unread: await prUnreadCount(), requestsPending: await requestsPendingCount(),
+    now, unread: await prUnreadCount(), messagesUnread: await prMessagesUnreadCount(), requestsPending: await requestsPendingCount(),
     items: rows.map((r) => ({ ref: r.ref, type: r.type, title: r.title, unit: r.unit, again: r.kind === 'resent', at: r.at, sender: r.sender })),
     requests: asks.map(ask), waiting: waiting.map(ask),
   });
@@ -253,9 +254,18 @@ router.post('/pr/submissions/:ref/messages', limit('prMessage', { max: 120, wind
   res.status(201).json(await detail(await one('select * from submissions where id = $1', [s.id])));
 });
 
+// { messages: true } from กล่องข้อความ (messages.html), which shows only the conversation: the work is read only when the last
+// word is the sender's (else something else is new, such as the work sent again), and only this person's ข้อความจากผู้ส่ง
+// notices clear, also when a teammate read the work first
 router.post('/pr/submissions/:ref/read', async (req, res) => {
-  await query('update submissions set pr_unread = false where ref = $1', [req.params.ref]);
-  await readNotices(req.user.id, req.params.ref, 'pr');
+  if (req.body?.messages === true) {
+    await query(`update submissions s set pr_unread = false where s.ref = $1 and s.pr_unread
+      and (select m.side from messages m where m.submission_id = s.id order by m.created_at desc, m.id desc limit 1) = 'sender'`, [req.params.ref]);
+    await readNotices(req.user.id, req.params.ref, 'pr', 'message');
+  } else {
+    await query('update submissions set pr_unread = false where ref = $1', [req.params.ref]);
+    await readNotices(req.user.id, req.params.ref, 'pr');
+  }
   res.json({ ok: true });
 });
 

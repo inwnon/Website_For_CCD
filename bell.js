@@ -37,6 +37,7 @@
     const k = n.kind;
     if (k === 'news.message') return `messages.html?ref=${ref}`;
     if (k.startsWith('news.')) return `inbox.html?ref=${ref}`;
+    if (k === 'pr.message') return `messages.html?ref=${ref}`;
     if (k.startsWith('pr.')) return `pr.html?ref=${ref}`;
     if (k.startsWith('request.')) return `requests.html?id=${ref}`;
     if (k.startsWith('access.')) return 'requests.html';

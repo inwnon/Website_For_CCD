@@ -2,6 +2,7 @@
 // and the menu count /api/me prMessagesUnread = work whose last message is from the sender and PR has not read.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import { query } from '../db.mjs';
 import { restore, snapshot } from './cleanup.mjs';
 import { ID_STAFF, form, img, login } from './helpers.mjs';
 
@@ -13,6 +14,7 @@ const NEWS = {
 let snap, staff, pr, refA, refB;
 const inbox = async (qs = '') => (await pr.call('GET', `/api/pr/messages${qs}`)).body;
 const count = async () => (await pr.call('GET', '/api/me')).body.prMessagesUnread;
+const notes = async (ref) => (await pr.call('GET', '/api/notifications')).body.items.filter((n) => n.refId === ref);
 const send = async (title) => {
   const r = await staff.call('POST', '/api/submissions', form({ ...NEWS, title }, { photo: [['a.jpg', await img('#468', 800, 600), 'image/jpeg']] }));
   assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -58,11 +60,33 @@ describe('PR inbox', () => {
       sender: { name: b.sender.name, role: 'staff' }, last: { from: 'sender', text: 'ขอแก้ชื่อผู้ลงนามครับ', at: null },
     });
     assert.ok(b.sender.name);
-    // PR opens B: read, out of the count and of ยังไม่ได้อ่าน
-    assert.equal((await pr.call('POST', `/api/pr/submissions/${refB}/read`)).status, 200);
+    assert.ok((await notes(refB)).some((n) => n.kind === 'pr.message' && !n.readAt), 'message notice in the bell');
+    // PR opens B in กล่องข้อความ: read, out of the count and of ยังไม่ได้อ่าน; the bell's message notice clears,
+    // the งานใหม่ notice (not seen here) stays
+    assert.equal((await pr.call('POST', `/api/pr/submissions/${refB}/read`, { messages: true })).status, 200);
     assert.equal(await count(), before + 1);
     const unread = (await inbox('?unread=1')).items.map((i) => i.ref);
     assert.ok(unread.includes(refA) && !unread.includes(refB));
+    const bell = await notes(refB);
+    assert.ok(bell.filter((n) => n.kind === 'pr.message').every((n) => n.readAt));
+    assert.ok(bell.some((n) => n.kind === 'pr.new' && !n.readAt));
+  });
+
+  test('a message from the sender links to กล่องข้อความ in the email; the back-office pages get the count', async () => {
+    const mails = (await query("select body from email_outbox where ref = $1 and kind = 'pr.message'", [refA])).rows;
+    assert.ok(mails.length > 0);
+    assert.ok(mails.every((m) => m.body.includes(`messages.html?ref=${refA}`)), mails[0].body);
+    const arrivals = (await pr.call('GET', '/api/pr/arrivals')).body;
+    assert.equal(arrivals.messagesUnread, await count());
+  });
+
+  test('a teammate read it first: opening it still clears this person\'s message notices', async () => {
+    const admin = await login('admin');
+    assert.equal((await staff.call('POST', `/api/submissions/${refB}/messages`, { text: 'เพิ่มอีกนิดครับ' })).status, 201);
+    assert.equal((await admin.call('POST', `/api/pr/submissions/${refB}/read`, { messages: true })).status, 200);
+    assert.ok((await notes(refB)).some((n) => n.kind === 'pr.message' && !n.readAt), 'pr still has it');
+    assert.equal((await pr.call('POST', `/api/pr/submissions/${refB}/read`, { messages: true })).status, 200);
+    assert.ok((await notes(refB)).filter((n) => n.kind === 'pr.message').every((n) => n.readAt));
   });
 
   test('PR replies: the last word is PR, no longer counted; the sender sees งานประชาสัมพันธ์', async () => {
@@ -87,6 +111,9 @@ describe('PR inbox', () => {
     assert.equal(a.last.from, 'pr');
     assert.equal(await count(), before);
     assert.ok(!(await inbox('?unread=1')).items.some((i) => i.ref === refA));
+    // Opening it in กล่องข้อความ leaves it unread in งานที่ส่งเข้ามา (the work sent again is not seen there)
+    assert.equal((await pr.call('POST', `/api/pr/submissions/${refA}/read`, { messages: true })).status, 200);
+    assert.equal((await inbox()).items.find((i) => i.ref === refA).unread, true);
   });
 
   test('search finds title, ref, sender and message text', async () => {

@@ -14,6 +14,7 @@ interface Window {
   renderAccountButton: (...args: any[]) => any;
   // other shared scripts
   arrivalsRepaint: () => void;
+  arrivalsCheck: () => void;
   onArrivals?: (items: any[]) => void;
   onRequestArrivals?: (requests: any[]) => void;
   BannerView: any;
