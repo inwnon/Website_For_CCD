@@ -66,9 +66,13 @@ describe('แก้ไขข่าว before publishing (pr.html)', () => {
     assert.equal(d.prEdit, null);
     const photo = d.submission.files.find((f) => f.kind === 'photo');
     const r = await pr.call('PUT', `/api/pr/submissions/${ref}/edit`, { title: 'หัวข้อที่ทีม PR แก้', body: 'เนื้อหาที่ทีม PR แก้แล้ว', bodySize: 18, bodyLeading: 'tight',
-      categories: ['ข่าวการศึกษา'], audience: ['public'], cover: photo.id, gallery: ['not-a-file'] });
+      categories: ['ข่าวการศึกษา'], audience: ['public'], cover: photo.id, gallery: ['not-a-file'], eventDate: '2026-10-15' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.prEdit.title, 'หัวข้อที่ทีม PR แก้');
+    assert.equal(r.body.prEdit.eventDate, '2026-10-15');
+    const badDate = await pr.call('PUT', `/api/pr/submissions/${ref}/edit`, { eventDate: '2026-02-30' });
+    assert.equal(badDate.status, 400);
+    assert.ok(badDate.body.details.eventDate);
     assert.equal(r.body.prEdit.cover, photo.id);
     assert.deepEqual(r.body.prEdit.gallery, [], 'only files of this work');
     assert.equal((await pr.call('PUT', `/api/pr/submissions/${ref}/edit`, { categories: ['วิดีโอเสียงตามสาย', 'ข่าวการศึกษา'] })).status, 400);
@@ -82,13 +86,20 @@ describe('แก้ไขข่าว before publishing (pr.html)', () => {
     const bad = await pr.call('POST', `/api/pr/submissions/${ref}/publish`, { body: NEWS.body, categories: NEWS.categories, audience: ['public'], videoUrl: 'javascript:alert(1)' });
     assert.equal(bad.status, 400);
     assert.ok(bad.body.details.videoUrl);
+    // วันที่จัดกิจกรรม: PR may correct it, never leave it empty
+    for (const eventDate of ['', '12/10/2026']) {
+      const r = await pr.call('POST', `/api/pr/submissions/${ref}/publish`, { body: NEWS.body, categories: NEWS.categories, audience: ['public'], eventDate });
+      assert.equal(r.status, 400);
+      assert.ok(r.body.details.eventDate, eventDate);
+    }
     const p = await pr.call('POST', `/api/pr/submissions/${ref}/publish`, { title: 'หัวข้อที่ทีม PR แก้', body: NEWS.body, bodySize: 18, bodyLeading: 'tight',
-      categories: NEWS.categories, audience: ['public'], cover: photos[0].id, gallery: [photos[1].id] });
+      categories: NEWS.categories, audience: ['public'], cover: photos[0].id, gallery: [photos[1].id], eventDate: '2026-10-13' });
     assert.equal(p.status, 201, JSON.stringify(p.body));
     newsId = p.body.news.id;
     assert.equal(p.body.prEdit, null);
-    const row = (await query('select body_size, body_leading, reviewed_by from news where id = $1', [newsId])).rows[0];
-    assert.deepEqual([row.body_size, row.body_leading], [18, 'tight']);
+    assert.equal(p.body.submission.fields.eventDate, NEWS.eventDate, 'what the sender sent is kept');
+    const row = (await query('select body_size, body_leading, reviewed_by, event_date from news where id = $1', [newsId])).rows[0];
+    assert.deepEqual([row.body_size, row.body_leading, row.event_date], [18, 'tight', '2026-10-13']);
     assert.ok(row.reviewed_by);
   });
 });

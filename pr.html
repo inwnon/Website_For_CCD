@@ -549,6 +549,12 @@
 
         <!-- Pictures and settings -->
         <div class="flex min-w-0 flex-col gap-4">
+          <div class="min-w-0" data-for="news video">
+            <label for="pDate" class="block font-display text-[14px] font-medium">วันที่จัดกิจกรรม <span class="text-brand">*</span></label>
+            <input id="pDate" type="date" class="field mt-2 h-10 w-full rounded-2xl px-3 text-[14px]" aria-describedby="pDateHint err-eventDate">
+            <p id="pDateHint" class="mt-1 text-[13px] text-ink2"></p>
+            <p id="err-eventDate" data-err="eventDate" class="mt-1 text-[14px] font-medium text-brand" hidden></p>
+          </div>
           <fieldset id="pImages" class="min-w-0">
             <legend class="font-display text-[14px] font-medium">ภาพในข่าว</legend>
             <p id="pPhotosHint" class="text-[13px] text-ink2">กด "ปก" เพื่อเลือกภาพปก กด ✓ เพื่อใส่ภาพในแกลเลอรี และลากภาพ (หรือกดลูกศร) เพื่อจัดลำดับในแกลเลอรี</p>
@@ -1312,6 +1318,10 @@
       $('#pAlbum').value = f.albumUrl || '';
       pubAlbums().set(f.albumLinks || []);
       $('#pEnBox').open = !!(f.titleEn || f.bodyEn);
+      // วันที่จัดกิจกรรม: as PR set it (แก้ไขข่าว, or on the site before), else the sender's; the sender's stays under it to compare
+      const sentDate = s.fields.eventDate;
+      $('#pDate').value = pe?.eventDate || (again && !resent ? n.event_date : '') || sentDate || '';
+      $('#pDateHint').textContent = sentDate ? `ผู้ส่งระบุ ${thDate(sentDate)} ตรวจว่าตรงกับเนื้อหาข่าว` : 'ผู้ส่งไม่ได้ระบุวันที่';
       const imgs = s.files.filter((x) => x.thumb);
       $('#pImages').hidden = !imgs.length;
       // The gallery in the order PR arranged it (แก้ไขข่าว), else as sent; the cover first
@@ -1394,6 +1404,7 @@
         titleEn: $('#pTitleEn').value, bodyEn: $('#pBodyEn').value, slug: $('#pSlug').value, videoUrl: $('#pVideo').value, albumUrl: $('#pAlbum').value.trim(), albumLinks: pubAlbums().get(),
         cover: $('input[name=cover]:checked')?.value, gallery: $$('input[name=gallery]:checked').map((x) => x.value),
         categories: $$('input[name=pcat]:checked').map((x) => x.value), audience: $$('input[name=paud]:checked').map((x) => x.value),
+        eventDate: s.type === 'banner' ? undefined : $('#pDate').value,
         featured: $('#pFeatured').checked, publishAt: later ? `${$('#pAt').value}:00+07:00` : undefined, message: $('#pMsg').value,
         bodySize: null, bodyLeading: pubTools.get().leading,
       };
