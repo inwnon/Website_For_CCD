@@ -20,7 +20,7 @@ import { prUnreadCount, publicUser, requestsPendingCount, requirePr } from './au
 import { one, query, tx } from './db.mjs';
 import { abs, publishImage, removeMedia } from './files.mjs';
 import { HttpError, offsetOf, str } from './http.mjs';
-import { AUDIENCES, MAX_CATS, PLATFORMS, SOLO_MSG, albumSet, albumUrl, audienceLabel, bodyLeading, bodySize, categories, listedOnly, slugField, soloOk, videoLinks } from './rules.mjs';
+import { AUDIENCES, MAX_CATS, PLATFORMS, SOLO_MSG, albumSet, albumUrl, audienceLabel, bodyLeading, bodySize, categories, isDate, listedOnly, slugField, soloOk, videoLinks } from './rules.mjs';
 import { applyRole, checkRole } from './admin.mjs';
 import { audit } from './audit.mjs';
 import { prMessaged, readNotices, statusChanged } from './notify.mjs';
@@ -117,7 +117,7 @@ async function detail(s) {
     loadThread([s.id]),
     one('select * from users where id = $1', [s.sender_id]),
     s.news_id ? one(`select id, title, title_en, lead, body, body_en, categories, audience, video_url, album_url, album_links, featured, published_at,
-      cover_path, withdrawn_at, body_size, body_leading, no, slug from news where id = $1`, [s.news_id]) : null,
+      cover_path, withdrawn_at, body_size, body_leading, no, slug, event_date from news where id = $1`, [s.news_id]) : null,
   ]);
   return { submission: submissionOut(s, t, 'pr'), sender: publicUser(sender), news, prEdit: s.pr_edit || null };
 }
@@ -183,6 +183,9 @@ router.put('/pr/submissions/:ref/edit', async (req, res) => {
   const errors = {};
   if (cats.length > MAX_CATS || !cats.every((c) => categories().includes(c))) errors.categories = 'ประเภทข่าวไม่ถูกต้อง';
   else if (!soloOk(cats)) errors.categories = SOLO_MSG;
+  // วันที่จัดกิจกรรม as PR set it; left empty, publishing starts from the sender's again
+  const eventDate = b.eventDate || null;
+  if (eventDate && !isDate(eventDate)) errors.eventDate = 'วันที่จัดกิจกรรมไม่ถูกต้อง';
   let album = null;
   try { album = albumUrl(b.albumUrl); } catch (err) { errors.albumUrl = err.details?.albumUrl || err.message; }
   // ลิงก์ภาพเพิ่มเติม after the first, as PR left them
@@ -193,7 +196,7 @@ router.put('/pr/submissions/:ref/edit', async (req, res) => {
     title: str(b.title, 200, 'หัวข้อข่าว'), lead: str(b.lead, 300, 'สรุปข่าว'), body: str(b.body, 50000, 'เนื้อหาข่าว') || '',
     bodySize: bodySize(b.bodySize), bodyLeading: bodyLeading(b.bodyLeading),
     titleEn: str(b.titleEn, 200, 'หัวข้อภาษาอังกฤษ'), bodyEn: str(b.bodyEn, 50000, 'เนื้อหาภาษาอังกฤษ'), slug: slugField(b.slug, null),
-    videoUrl: str(b.videoUrl, 500, 'ลิงก์วิดีโอ'), albumUrl: albums.url, albumLinks: albums.links, categories: cats,
+    videoUrl: str(b.videoUrl, 500, 'ลิงก์วิดีโอ'), albumUrl: albums.url, albumLinks: albums.links, categories: cats, eventDate,
     audience: Array.isArray(b.audience) ? [...new Set(b.audience)].filter((a) => AUDIENCES.includes(a)) : [],
     cover: ids.has(b.cover) ? b.cover : null,
     gallery: (Array.isArray(b.gallery) ? b.gallery : []).filter((id) => ids.has(id)).slice(0, 30),
@@ -246,7 +249,10 @@ router.post('/pr/submissions/:ref/publish', async (req, res) => {
     published_at: b.publishAt ? new Date(b.publishAt) : new Date(),
     body_size: b.bodySize === undefined ? s.body_size : bodySize(b.bodySize),
     body_leading: b.bodyLeading === undefined ? s.body_leading : bodyLeading(b.bodyLeading),
+    // วันที่จัดกิจกรรม: the sender's unless PR changed it while checking it against the text (a banner has none)
+    event_date: s.type === 'banner' || b.eventDate === undefined ? s.event_date : b.eventDate,
   };
+  if (s.type !== 'banner' && b.eventDate !== undefined && !isDate(b.eventDate)) errors.eventDate = b.eventDate ? 'วันที่จัดกิจกรรมไม่ถูกต้อง' : 'เลือกวันที่จัดกิจกรรม';
   // ชื่อลิงก์ (news-<no>-<slug>): what PR typed, else from the English title
   try { story.slug = slugField(b.slug, story.title_en); } catch (e) { if (!e.details?.slug) throw e; errors.slug = e.details.slug; }
   // ลิงก์ภาพเพิ่มเติม: the first is the one in the form (PR may change it), the sender's others come after it
@@ -289,11 +295,12 @@ router.post('/pr/submissions/:ref/publish', async (req, res) => {
         await c.query(
           `update news set title = $2, title_en = $3, lead = $4, body = $5, body_en = $6, categories = $7, audience = $8, cover_path = $9, gallery = $10,
              video_url = $11, featured = $12, published_at = $13, album_url = $14, withdrawn_at = null, withdrawn_reason = null, withdrawn_by = null,
-             body_size = $15, body_leading = $16, reviewed_by = $17, video_links = $18, album_links = $19, contact_kind = $20, contact_value = $21, slug = $22
+             body_size = $15, body_leading = $16, reviewed_by = $17, video_links = $18, album_links = $19, contact_kind = $20, contact_value = $21, slug = $22,
+             event_date = $23
            where id = $1`,
           [newsId, story.title, story.title_en, story.lead, story.body, story.body_en, story.categories, story.audience, cover, gallery,
             story.video_url, story.featured, story.published_at, story.album_url, story.body_size, story.body_leading, req.user.id, story.video_links, story.album_links,
-            s.contact_kind, s.contact_value, story.slug],
+            s.contact_kind, s.contact_value, story.slug, story.event_date],
         );
       } else await c.query(
         `insert into news (id, kind, submission_id, title, title_en, lead, body, body_en, unit, categories, audience, cover_path, gallery,
@@ -302,7 +309,7 @@ router.post('/pr/submissions/:ref/publish', async (req, res) => {
          values ($1, $20, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $21, $22, $23, $19, $24, $25, $26, $27, $28, $29)`,
         // The credit line under the picture: photographer (news), producer (video), designer (banner)
         [newsId, s.id, story.title, story.title_en, story.lead, story.body, story.body_en, s.unit, story.categories, story.audience,
-          cover, gallery, story.video_url, s.credit || s.producer || s.designer, s.event_date, s.place, story.featured, story.published_at, req.user.id, s.type, story.album_url,
+          cover, gallery, story.video_url, s.credit || s.producer || s.designer, story.event_date, s.place, story.featured, story.published_at, req.user.id, s.type, story.album_url,
           story.body_size, story.body_leading, story.video_links, story.album_links, s.type === 'banner' ? s.credit_kind || 'designer' : s.type === 'news' ? s.credit_kind : null,
           s.contact_kind, s.contact_value, story.slug],
       );
