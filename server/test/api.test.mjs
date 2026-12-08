@@ -251,6 +251,20 @@ describe('full flow: send → PR asks for changes → resend → publish', () =>
     assert.equal(story.albumHost, 'facebook');
     assert.deepEqual(mine.history.map((h) => h.status), ['sent', 'review', 'revise', 'resent', 'review', 'published']);
   });
+
+  test('after publishing, the sender and PR keep talking about the work (กล่องข้อความ)', async () => {
+    const sent = await staff.call('POST', `/api/submissions/${ref}/messages`, { text: 'ขอแก้ชื่อผู้ถ่ายภาพครับ' });
+    assert.equal(sent.status, 201);
+    assert.equal(sent.body.submission.thread.at(-1).from, 'me');
+    const seen = (await pr.call('GET', `/api/pr/submissions/${ref}`)).body.submission;
+    assert.equal(seen.thread.at(-1).from, 'sender');
+    assert.equal(seen.unread, true);
+    assert.equal((await pr.call('POST', `/api/pr/submissions/${ref}/messages`, { text: 'แก้ให้แล้วครับ' })).status, 201);
+    const mine = (await staff.call('GET', `/api/submissions/${ref}`)).body.submission;
+    assert.equal(mine.status, 'published');
+    assert.equal(mine.thread.at(-1).from, 'pr');
+    assert.equal(mine.unread, true);
+  });
 });
 
 describe('resending', () => {
