@@ -75,6 +75,7 @@ describe('การเข้ารหัสและลายเซ็น', () =
     assert.equal(urlOf('news.revise', 'N-1'), '/inbox.html?ref=N-1');
     assert.equal(urlOf('news.message', 'N-1'), '/messages.html?ref=N-1');
     assert.equal(urlOf('pr.new', 'N-1'), '/pr.html?ref=N-1');
+    assert.equal(urlOf('pr.message', 'N-1'), '/messages.html?ref=N-1', 'the PR team\'s กล่องข้อความ');
   });
 });
 

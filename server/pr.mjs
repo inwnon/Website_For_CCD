@@ -1,13 +1,14 @@
 // PR desk — everything here needs role pr or admin (pr.html)
 // - GET    /api/pr/submissions?status=&type=&q=&unread=1&limit=&offset=   list + counts per status
 // - GET    /api/pr/submissions/:ref                    full item, sender profile, published story
+// - GET    /api/pr/messages?q=&unread=1                 กล่องข้อความ: work with messages, newest message first
 // - POST   /api/pr/submissions/:ref/unpublish          ยกเลิกการเผยแพร่: the story leaves the site, the work goes back to รอตรวจ;
 //          publishing it again updates the same story (same link, reads and history kept)
 // - POST   /api/pr/submissions/:ref/status             { status: review|writing|revise|rejected, message }
 //   rejected = "ลบข่าว": hidden, not deleted. The sender no longer sees it and is not told; PR can move it back to review
 //   (also without telling the sender). It still counts in reports, and its files go with the retention rule.
 // - POST   /api/pr/submissions/:ref/messages           { text }
-// - POST   /api/pr/submissions/:ref/read
+// - POST   /api/pr/submissions/:ref/read               { messages: true } from messages.html: the conversation only
 // - PUT    /api/pr/submissions/:ref/edit               แก้ไขข่าว: PR's own version of work not yet published (pr_edit);
 //          the sender does not see it, publishing starts from it
 // - POST   /api/pr/submissions/:ref/publish            story fields → news row, status published
@@ -16,7 +17,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Router } from 'express';
-import { prUnreadCount, publicUser, requestsPendingCount, requirePr } from './auth.mjs';
+import { prMessagesUnreadCount, prUnreadCount, publicUser, requestsPendingCount, requirePr } from './auth.mjs';
 import { one, query, tx } from './db.mjs';
 import { abs, publishImage, removeMedia } from './files.mjs';
 import { HttpError, offsetOf, str } from './http.mjs';
@@ -38,6 +39,7 @@ router.use('/pr', (req, res, next) => (/^\/(import|collections)(\/|$)/.test(req.
 
 // แจ้งเตือนงานใหม่ (arrivals.js): work sent or sent again since `since` (at most a day back), newest first, and the
 // server's time to ask from next, and unread: all work with something new for the PR team (the red badges).
+// messagesUnread: of those, the ones whose last message is the sender's (menu กล่องข้อความ).
 // The back-office pages ask every 30 seconds (a tab in the background every 90).
 router.get('/pr/arrivals', async (req, res) => {
   const now = new Date();
@@ -60,9 +62,41 @@ router.get('/pr/arrivals', async (req, res) => {
   const waiting = Number.isNaN(asked.getTime()) ? (await query(asksSql(false))).rows : [];
   const ask = (r) => ({ id: r.id, title: r.title, type: r.type, startAt: r.start_at, location: r.location, requester: r.requester, again: r.again, at: r.at });
   res.json({
-    now, unread: await prUnreadCount(), requestsPending: await requestsPendingCount(),
+    now, unread: await prUnreadCount(), messagesUnread: await prMessagesUnreadCount(), requestsPending: await requestsPendingCount(),
     items: rows.map((r) => ({ ref: r.ref, type: r.type, title: r.title, unit: r.unit, again: r.kind === 'resent', at: r.at, sender: r.sender })),
     requests: asks.map(ask), waiting: waiting.map(ask),
+  });
+});
+
+// กล่องข้อความ (messages.html): every sender's work with messages but what PR deleted, newest message first, the latest 200.
+// unread = what /api/me prMessagesUnread counts; total = all that match, more than the items when there are over 200.
+router.get('/pr/messages', async (req, res) => {
+  const q = str(req.query.q, 100, 'คำค้น');
+  const params = [];
+  const where = ["s.status <> 'rejected'"];
+  if (q) {
+    params.push(`%${q}%`);
+    where.push(`(s.title ilike $1 or s.ref ilike $1 or s.unit ilike $1 or u.name ilike $1
+      or exists (select 1 from messages x where x.submission_id = s.id and x.body ilike $1))`);
+  }
+  if (req.query.unread === '1') where.push("s.pr_unread and m.side = 'sender'");
+  const [rows, unread] = await Promise.all([query(
+    `select s.ref, s.type, s.title, s.status, s.unit, s.pr_unread, coalesce(nullif(u.name, ''), u.email) sender_name, u.role sender_role,
+       m.side, m.body, m.created_at, m.n,
+       (select n.published_at from news n where n.id = s.news_id and s.status = 'published' and n.published_at > now()) scheduled_at,
+       count(*) over ()::int total
+     from submissions s join users u on u.id = s.sender_id
+     join lateral (select side, left(body, 160) body, created_at, id, count(*) over ()::int n from messages
+       where submission_id = s.id order by created_at desc, id desc limit 1) m on true
+     where ${where.join(' and ')}
+     order by m.created_at desc, m.id desc limit 200`, params), prMessagesUnreadCount()]);
+  res.json({
+    total: rows.rows[0]?.total ?? 0, unread,
+    items: rows.rows.map((s) => ({
+      ref: s.ref, type: s.type, status: s.status, title: s.title, unit: s.unit, unread: s.pr_unread, count: s.n,
+      sender: { name: s.sender_name, role: s.sender_role }, last: { from: s.side, text: s.body, at: s.created_at },
+      ...(s.scheduled_at ? { scheduledAt: s.scheduled_at } : {}),
+    })),
   });
 });
 
@@ -220,9 +254,18 @@ router.post('/pr/submissions/:ref/messages', limit('prMessage', { max: 120, wind
   res.status(201).json(await detail(await one('select * from submissions where id = $1', [s.id])));
 });
 
+// { messages: true } from กล่องข้อความ (messages.html), which shows only the conversation: the work is read only when the last
+// word is the sender's (else something else is new, such as the work sent again), and only this person's ข้อความจากผู้ส่ง
+// notices clear, also when a teammate read the work first
 router.post('/pr/submissions/:ref/read', async (req, res) => {
-  await query('update submissions set pr_unread = false where ref = $1', [req.params.ref]);
-  await readNotices(req.user.id, req.params.ref, 'pr');
+  if (req.body?.messages === true) {
+    await query(`update submissions s set pr_unread = false where s.ref = $1 and s.pr_unread
+      and (select m.side from messages m where m.submission_id = s.id order by m.created_at desc, m.id desc limit 1) = 'sender'`, [req.params.ref]);
+    await readNotices(req.user.id, req.params.ref, 'pr', 'message');
+  } else {
+    await query('update submissions set pr_unread = false where ref = $1', [req.params.ref]);
+    await readNotices(req.user.id, req.params.ref, 'pr');
+  }
   res.json({ ok: true });
 });
 

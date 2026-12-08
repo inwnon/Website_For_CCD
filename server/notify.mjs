@@ -77,9 +77,10 @@ const clip = (text, max) => { const c = [...String(text).replace(/\s+/g, ' ').tr
 async function notice(db, userId, kind, ref, text) {
   await db.query('insert into notifications (user_id, kind, ref_id, text) values ($1, $2, $3, $4)', [userId, kind, ref, clip(text, 300)]);
 }
-// Opening the work (inbox.html, messages.html: prefix 'news'; pr.html: 'pr') marks its notices read for that person
-export async function readNotices(userId, ref, prefix) {
-  await query('update notifications set read_at = now() where user_id = $1 and ref_id = $2 and kind like $3 and read_at is null', [userId, String(ref), `${prefix}.%`]);
+// Opening the work (inbox.html, messages.html: prefix 'news'; pr.html: 'pr') marks its notices read for that person;
+// `only` narrows it to one kind (the PR team's messages.html: 'pr', 'message')
+export async function readNotices(userId, ref, prefix, only = '%') {
+  await query('update notifications set read_at = now() where user_id = $1 and ref_id = $2 and kind like $3 and read_at is null', [userId, String(ref), `${prefix}.${only}`]);
 }
 
 // ---- Events (called from submissions.mjs and pr.mjs inside their transactions) ----
@@ -140,7 +141,10 @@ export async function toPrTeam(db, kind, s, user, quote) {
     if (u.email === user.email) continue;
     if (u.id) await notice(db, u.id, kind, s.ref, PR_NOTICE[kind](s, who, quote));
     if (!wants(u.notify, 'prNew')) continue;
-    await enqueue(db, { kind, ref: s.ref, to: u.email, ...m, quote, button: { label: 'เปิดงานในหน้าทีม PR', href: link(`pr.html?ref=${encodeURIComponent(s.ref)}`) } });
+    // A message opens the conversation in กล่องข้อความ (bell.js and push.mjs go to the same pages)
+    const button = kind === 'pr.message' ? { label: 'เปิดในกล่องข้อความ', href: link(`messages.html?ref=${encodeURIComponent(s.ref)}`) }
+      : { label: 'เปิดงานในหน้าทีม PR', href: link(`pr.html?ref=${encodeURIComponent(s.ref)}`) };
+    await enqueue(db, { kind, ref: s.ref, to: u.email, ...m, quote, button });
   }
 }
 

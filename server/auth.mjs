@@ -221,18 +221,22 @@ router.post('/auth/logout', async (req, res) => {
 // devLogin tells pages they may offer the development sign-in buttons
 // unread: items in the user's inbox with something new (header badge)
 // messagesUnread: of those, the ones whose last message is from PR (กล่องข้อความ, messages.html)
-// prUnread (PR team only): work sent in with something new for the PR team (header badge, menu งานที่ส่งเข้ามา)
+// prUnread (PR team only): work sent in with something new for the PR team (header badge, menu งานที่ส่งเข้ามา);
+// prMessagesUnread: see prMessagesUnreadCount (menu กล่องข้อความ)
 // requestsPending (PR team only): คำขอใช้บริการ and staff asks for access waiting for the PR team, both on requests.html
 // (menu คำขอใช้บริการ, header badge)
 // modules: the back-office modules for the menus (access.mjs; the routes check again); askable: modules the user may ask for
 export const prUnreadCount = async () => (await one("select count(*)::int n from submissions where pr_unread and status <> 'rejected'")).n;
+// prMessagesUnread (PR team only): of those, the ones whose last message is from the sender (กล่องข้อความ, messages.html)
+export const prMessagesUnreadCount = async () => (await one(`select count(*)::int n from submissions s where s.pr_unread and s.status <> 'rejected'
+  and (select m.side from messages m where m.submission_id = s.id order by m.created_at desc, m.id desc limit 1) = 'sender'`)).n;
 export const requestsPendingCount = async () => (await one(`select ((select count(*) from service_requests where status = 'pending')
   + (select count(*) from request_access where status = 'pending'))::int n`)).n;
 router.get('/me', async (req, res) => {
   const counts = req.user ? await one(`select count(*)::int unread, count(*) filter (where (select m.side from messages m where m.submission_id = s.id
     order by m.created_at desc, m.id desc limit 1) = 'pr')::int messages
     from submissions s where s.sender_id = $1 and s.sender_unread and s.status <> 'rejected'`, [req.user.id]) : { unread: 0, messages: 0 };
-  res.json({ user: publicUser(req.user), unread: counts.unread, ...(req.user ? { messagesUnread: counts.messages, modules: modulesOf(req.user), askable: askableOf(req.user) } : {}), ...(isPr(req.user) ? { shortcuts: shortcutsOf(req.user), prUnread: await prUnreadCount(), requestsPending: await requestsPendingCount() } : {}), ...(DEV_LOGIN ? { devLogin: true } : {}) });
+  res.json({ user: publicUser(req.user), unread: counts.unread, ...(req.user ? { messagesUnread: counts.messages, modules: modulesOf(req.user), askable: askableOf(req.user) } : {}), ...(isPr(req.user) ? { shortcuts: shortcutsOf(req.user), prUnread: await prUnreadCount(), prMessagesUnread: await prMessagesUnreadCount(), requestsPending: await requestsPendingCount() } : {}), ...(DEV_LOGIN ? { devLogin: true } : {}) });
 });
 
 // ---- ทางลัดของฉัน (index.html): the desk pages a PR team member keeps on the home page, in their order ----
