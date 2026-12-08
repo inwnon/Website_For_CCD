@@ -9,7 +9,7 @@
     add: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
     import: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
     news: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
-    scheduled: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    featured: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     collections: '<path d="M4 6h16M4 6v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6M4 6l2-3h12l2 3"/><path d="M9 11h6M9 15h4"/>',
     report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
@@ -27,7 +27,7 @@
     add: ['เพิ่มข่าว', 'pr-import.html?mode=add', 'var(--purple-soft)', 'var(--purple)'],
     import: ['นำเข้าข่าวย้อนหลัง', 'pr-import.html', 'var(--sky-soft)', 'var(--sky)'],
     news: ['จัดการข่าว', 'pr-news.html', 'var(--royal-soft)', 'var(--royal)'],
-    scheduled: ['ข่าวที่ตั้งเวลาไว้', 'pr-news.html?show=scheduled', 'var(--gold-soft)', 'var(--gold)'],
+    featured: ['ข่าวที่ติดดาวไว้', 'pr-news.html?show=featured', 'var(--gold-soft)', 'var(--gold)'],
     collections: ['อัลบั้มข่าว', 'pr-collections.html', 'var(--purple-soft)', 'var(--purple)'],
     report: ['รายงาน', 'report.html', 'var(--sky-soft)', 'var(--sky)'],
     calendar: ['ปฏิทินงาน', 'calendar.html', 'var(--red-soft)', 'var(--red)'],
@@ -144,14 +144,13 @@
       <div class="scx-sep" aria-hidden="true"></div>
       <button type="button" class="scx-item" data-scx-edit><span class="scx-ic" style="width:36px;height:36px;color:rgb(var(--purple))">${icon('edit')}</span><span>ปรับทางลัด</span></button>`;
   }
-  // Work waiting for someone: to review, stories set for later
+  // Work waiting for someone: to review
   let countsAt = 0;
   async function loadCounts() {
     if (Date.now() - countsAt < 30000) return;
     countsAt = Date.now();
     const jobs = [];
     if (mine.includes('review')) jobs.push(window.api('/pr/submissions?status=review&limit=1').then((r) => { counts.review = r.counts?.review?.total || 0; }).catch(() => {}));
-    if (mine.includes('scheduled')) jobs.push(window.api('/pr/news?show=scheduled&limit=1').then((r) => { counts.scheduled = r.counts?.scheduled || 0; }).catch(() => {}));
     await Promise.all(jobs);
     Object.keys(counts).forEach((k) => { if (!mine.includes(k)) delete counts[k]; });
     paintTotal();

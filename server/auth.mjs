@@ -238,7 +238,7 @@ router.get('/me', async (req, res) => {
 // ---- ทางลัดของฉัน (index.html): the desk pages a PR team member keeps on the home page, in their order ----
 // The pages themselves (names, links, icons) are in shortcuts.js; here only which ones exist and who may have them.
 // Back-office pages (calendar, requests, documents, phonebook) only for someone the module lets in (access.mjs).
-export const SHORTCUTS = ['review', 'inbox', 'add', 'import', 'news', 'scheduled', 'collections', 'report', 'calendar', 'requests', 'documents', 'phonebook', 'admin'];
+export const SHORTCUTS = ['review', 'inbox', 'add', 'import', 'news', 'featured', 'collections', 'report', 'calendar', 'requests', 'documents', 'phonebook', 'admin'];
 const SHORTCUT_MODULES = ['calendar', 'requests', 'documents', 'phonebook'];
 const SHORTCUT_DEFAULT = ['review', 'add', 'news', 'collections'];
 const shortcutOk = (u) => (id) => SHORTCUTS.includes(id) && (id !== 'admin' || u.role === 'admin')

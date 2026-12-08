@@ -39,9 +39,9 @@ router.use('/pr/import', requireImport);
 // ---- Published stories ----
 const SHOW = {
   live: 'n.withdrawn_at is null and n.published_at <= now()',
+  featured: 'n.featured and n.withdrawn_at is null',
   imported: 'n.imported and n.withdrawn_at is null',
   withdrawn: 'n.withdrawn_at is not null',
-  scheduled: 'n.withdrawn_at is null and n.published_at > now()',
   nochannel: 'n.withdrawn_at is null and cardinality(n.channels) = 0',
 };
 

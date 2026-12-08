@@ -174,11 +174,12 @@ describe('import (นำเข้าข่าวย้อนหลัง)', () =
   test('เพิ่มข่าว (fresh): not an import, may be set for later; interns cannot', async () => {
     const later = new Date(Date.now() + 3 * 86400000);
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(later);
-    const r = await pr.call('POST', '/api/pr/import', form({ ...IMPORT, title: `ข่าวที่ PR เพิ่มเอง ${Date.now()}`, sourceUrl: null, date, time: '14:30', fresh: true },
+    const title = `ข่าวที่ PR เพิ่มเอง ${Date.now()}`;
+    const r = await pr.call('POST', '/api/pr/import', form({ ...IMPORT, title, sourceUrl: null, date, time: '14:30', fresh: true },
       { photo: [['a.jpg', await img('#468'), 'image/jpeg']] }));
     assert.equal(r.status, 201, JSON.stringify(r.body));
-    const desk = (await pr.call('GET', '/api/pr/news?show=scheduled')).body.items.find((n) => n.id === r.body.news.id);
-    assert.ok(desk && !desk.imported);
+    const desk = (await pr.call('GET', `/api/pr/news?q=${encodeURIComponent(title)}`)).body.items.find((n) => n.id === r.body.news.id);
+    assert.ok(desk && desk.scheduled && !desk.imported);
     // An import may not be in the future
     const past = await pr.call('POST', '/api/pr/import', form({ ...IMPORT, title: 'นำเข้าวันพรุ่งนี้', date, time: '14:30' }, { photo: [['a.jpg', await img('#468'), 'image/jpeg']] }));
     assert.equal(past.status, 400);
@@ -259,6 +260,25 @@ describe('ช่องทางเผยแพร่', () => {
     assert.ok(no.body.details.channels);
     assert.equal((await pr.call('PUT', `/api/pr/news/${id}`, form({ ...edit, channels: ['line'] }))).status, 200);
     assert.equal(await listed(), false);
+  });
+
+  test('ข่าวที่ติดดาวไว้: starred stories are their own tab; a withdrawn story leaves it; ตั้งเวลาไว้ is gone', async () => {
+    const r = await pr.call('POST', '/api/pr/import', form({ ...IMPORT, title: 'ทดสอบข่าวติดดาว', confirmDuplicate: true }, await pic()));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const id = r.body.news.id;
+    const tab = async () => (await pr.call('GET', '/api/pr/news?show=featured&limit=100')).body;
+    const was = (await tab()).counts.featured;
+    assert.equal((await tab()).items.some((n) => n.id === id), false);
+    await pr.call('POST', `/api/pr/news/${id}/feature`, { featured: true });
+    const on = await tab();
+    assert.equal(on.counts.featured, was + 1);
+    assert.equal(on.total, on.counts.featured);
+    assert.ok(on.items.some((n) => n.id === id) && on.items.every((n) => n.featured && !n.withdrawn));
+    assert.equal((await pr.call('POST', `/api/pr/news/${id}/withdraw`, { reason: 'ทดสอบถอนข่าวติดดาว' })).status, 200);
+    assert.equal((await tab()).items.some((n) => n.id === id), false);
+    const all = (await pr.call('GET', '/api/pr/news?show=scheduled&limit=1')).body;
+    assert.equal(all.counts.scheduled, undefined);
+    assert.equal(all.total, all.counts.all);
   });
 });
 
