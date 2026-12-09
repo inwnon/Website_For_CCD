@@ -44,8 +44,24 @@
     #team.open #teamMore { justify-content: center; }
     #team.open #teamMoreText { margin-left: 0; }
     @media (prefers-reduced-motion: reduce) { .unit-chev { transition: none; } }
+    /* Unit cards under their org group (คณะ / วิทยาลัย, สำนัก / สถาบัน…); cards in a row share one height,
+       and from md a card with many people takes the whole row with its people side by side */
+    .fac-group { display: flex; align-items: center; gap: 12px; margin: 28px 0 12px; }
+    .fac-group:first-child { margin-top: 0; }
+    .fac-group::after { content: ""; flex: 1; height: 1px; background: rgb(var(--line)); }
+    .fac-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 768px) {
+      .fac-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+      .fac-grid > .unit.big { grid-column: 1 / -1; }
+      .unit.big .unit-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; }
+      .unit.big .unit-list > li { border-top: 1px solid rgb(var(--line)); border-left: 1px solid rgb(var(--line)); margin: -1px 0 0 -1px; }
+    }
+    @media (min-width: 1280px) {
+      .fac-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .unit.big .unit-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
   </style>
-  <link rel="stylesheet" href="/assets/app.css?v=8b3ab0ed0b">
+  <link rel="stylesheet" href="/assets/app.css?v=371657c07f">
 </head>
 
 <body class="min-h-screen">
@@ -216,7 +232,7 @@
       <!-- ===== Faculty and unit PR (who ticked "ฉันเป็นประชาสัมพันธ์ของคณะ/หน่วยงาน" in their profile) ===== -->
       <section class="mt-shelf" aria-labelledby="facTitle" aria-busy="true" id="fac">
         <h2 id="facTitle" class="font-display tight text-[clamp(24px,2.6vw,32px)] font-semibold text-royal">ทีมประชาสัมพันธ์คณะและหน่วยงาน</h2>
-        <div id="facList" class="mt-6 grid min-h-[120px] items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div id="facList" class="mt-6 min-h-[120px]">
           <p class="col-span-full rounded-card border border-line py-8 text-center text-[15px] text-ink2">กำลังโหลดรายชื่อ…</p>
         </div>
       </section>
@@ -351,30 +367,40 @@
         : '<li class="col-span-full grid place-items-center bg-surface p-8 text-center text-[15px] text-ink2">ยังไม่มีรายชื่อทีมงานในระบบ ติดต่อตามที่อยู่ด้านบนได้</li>';
     }
 
-    function faculties(list) {
-      // One small card per unit; each person is one slim row: photo, name, the unit they belong to, extension on the right
-      $('#facList').innerHTML = list.length
-        ? list.map((f, i) => `<section class="unit overflow-hidden rounded-card border border-line bg-surface shadow-raised" aria-label="${esc(f.unit)}">
-            <h3 class="unit-head relative flex items-center gap-2 border-b border-line bg-surface2 px-4 py-2.5 font-display text-[16px] font-semibold leading-[1.6] text-royal">
+    // One small card per unit; each person is one slim row: photo, name, sub-unit (only when it differs from the card), extension on the right.
+    // A card with BIG people or more takes the whole row from md.
+    const BIG = 5;
+    const unitCard = (f, i) => `<section class="unit${f.people.length >= BIG ? ' big' : ''} overflow-hidden rounded-card border border-line bg-surface shadow-raised" aria-label="${esc(f.unit)}">
+            <h4 class="unit-head relative flex items-center gap-2 border-b border-line bg-surface2 px-4 py-2.5 font-display text-[16px] font-semibold leading-[1.6] text-royal">
               <span class="min-w-0 flex-1">${esc(f.unit)}</span><span class="shrink-0 font-sans text-[13px] font-normal text-ink2">${num(f.people.length)} คน</span>
               <button type="button" data-unit-toggle aria-expanded="false" aria-controls="unit-${i}" class="press t-quick grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink2 after:absolute after:inset-0 hover:bg-shell hover:text-ink active:scale-95 md:hidden">
                 <span class="sr-only">รายชื่อ ${esc(f.unit)}</span>
                 <svg class="unit-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </button>
-            </h3>
+            </h4>
             <ul id="unit-${i}" class="unit-list divide-y divide-line">
               ${f.people.map((p) => `<li class="flex items-center gap-3 px-4 py-2.5">
                 ${avatar(p, 36)}
                 <div class="min-w-0 flex-1">
                   <p class="font-display text-[15px] font-semibold leading-[1.6]">${esc(p.name)}</p>
-                  <p class="text-[13px] leading-[1.6] text-ink2">${esc(p.unit)}</p>
+                  ${p.unit !== f.unit ? `<p class="text-[13px] leading-[1.6] text-ink2">${esc(p.unit)}</p>` : ''}
                 </div>
                 ${p.ext
                   ? `<p class="shrink-0 text-right"><span class="sr-only">โทรภายใน </span><span class="ext font-display text-[18px] font-semibold leading-tight text-purple">${esc(p.ext)}</span></p>`
                   : '<p class="shrink-0 text-[13px] text-ink2"><span aria-hidden="true">–</span><span class="sr-only">ยังไม่ได้ระบุเบอร์ภายใน</span></p>'}
               </li>`).join('')}
             </ul>
-          </section>`).join('')
+          </section>`;
+
+    // Cards under their org group (คณะ / วิทยาลัย, สำนัก / สถาบัน…), groups and cards in org order
+    function faculties(list) {
+      const groups = [...new Set(list.map((f) => f.group))];
+      $('#facList').innerHTML = list.length
+        ? groups.map((g) => {
+          const cards = list.map((f, i) => [f, i]).filter(([f]) => f.group === g);
+          return `<h3 class="fac-group font-display text-[15px] font-semibold leading-[1.6] text-ink2">${esc(g)}<span class="font-sans font-normal">· ${num(cards.length)} หน่วยงาน</span></h3>
+            <div class="fac-grid">${cards.map(([f, i]) => unitCard(f, i)).join('')}</div>`;
+        }).join('')
         : '<p class="col-span-full rounded-card border border-line py-8 text-center text-[15px] text-ink2">ยังไม่มีบุคลากรคณะหรือหน่วยงานที่เลือก “ฉันเป็นประชาสัมพันธ์ของคณะ/หน่วยงาน” ในโปรไฟล์ ข่าวของคณะหรือหน่วยงานส่งผ่านงานประชาสัมพันธ์ส่วนกลางได้</p>';
     }
 

@@ -1,5 +1,5 @@
 // ติดต่อเรา (contact.html): who to call about news. Anyone may read it.
-// - GET /api/contact                   { team: [person], faculties: [{ unit, people: [person + unit] }] } (faculties and other units)
+// - GET /api/contact                   { team: [person], faculties: [{ unit, group, people: [person + unit] }] } (faculties and other units)
 // - GET /api/contact/photo/:id.webp    the profile photo of someone on that list: the one they uploaded, else their Google
 //                                      photo, fetched once by this server and kept small (the page loads nothing from outside)
 // team: the central PR team (role pr, and ผู้พัฒนาระบบ, who works in it).
@@ -22,6 +22,8 @@ export const router = Router();
 
 // Every unit a staff member can belong to (คณะ / วิทยาลัย, สำนัก / สถาบัน, ศูนย์), in org order; read per call since the org can change
 const units = () => [...new Set(ORG.staffGroups.flatMap((g) => g.units))];
+// The org group a card is listed under on the page (คณะ / วิทยาลัย, สำนัก / สถาบัน…): the first group the unit is in
+const groupOf = (unit) => ORG.staffGroups.find((g) => g.units.includes(unit))?.label || '';
 // The card a unit goes in: a main unit is its own card, a sub-unit (ศูนย์ภาษา) goes in its parent's (สำนักวิทยบริการฯ)
 const mainUnit = (unit) => (units().includes(unit) ? unit : Object.entries(ORG.subUnits).find(([, s]) => s.units.includes(unit))?.[0] || null);
 
@@ -64,7 +66,7 @@ router.get('/contact', async (req, res) => {
   res.json({
     team: team.rows.map(person),
     faculties: units()
-      .map((unit) => ({ unit, people: staff.rows.filter((u) => mainUnit(u.unit) === unit).map((u) => ({ ...person(u), unit: u.affiliation })) }))
+      .map((unit) => ({ unit, group: groupOf(unit), people: staff.rows.filter((u) => mainUnit(u.unit) === unit).map((u) => ({ ...person(u), unit: u.affiliation })) }))
       .filter((f) => f.people.length),
   });
 });
