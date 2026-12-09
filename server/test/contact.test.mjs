@@ -68,6 +68,9 @@ describe('contact page', () => {
     assert.equal(people.find((p) => p.name === 'สาธิต ทดสอบ')?.card, 'โรงเรียนสาธิตแห่งมหาวิทยาลัยราชภัฏสุราษฎร์ธานี', 'a unit in คณะ / วิทยาลัย that is not a faculty');
     assert.equal(people.find((p) => p.name === 'ศูนย์วิทย์ ทดสอบ')?.card, 'ศูนย์วิทยาศาสตร์', 'units outside the faculties too');
     assert.ok(units.indexOf('คณะนิติศาสตร์') < units.indexOf('ศูนย์วิทยาศาสตร์'), 'faculties first, then units');
+    const groupOf = (unit) => r.body.faculties.find((f) => f.unit === unit)?.group;
+    assert.equal(groupOf('โรงเรียนสาธิตแห่งมหาวิทยาลัยราชภัฏสุราษฎร์ธานี'), 'คณะ / วิทยาลัย', 'each card names the org group it is listed under');
+    assert.equal(groupOf('สำนักวิทยบริการและเทคโนโลยีสารสนเทศ'), 'สำนัก / สถาบัน');
     const coord = people.find((p) => p.name === 'ผู้ประสาน ทดสอบ');
     assert.equal(coord?.card, 'สำนักวิทยบริการและเทคโนโลยีสารสนเทศ', 'a coordinator of a sub-unit, in the main unit');
     assert.equal(coord.unit, 'ศูนย์ภาษา', 'with the sub-unit they belong to');
