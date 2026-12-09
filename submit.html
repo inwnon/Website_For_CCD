@@ -987,9 +987,9 @@
             <div class="mb-5">
               <div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <label for="contactValue" class="font-display text-[15px] font-semibold">ช่องทางการติดต่อ <span class="text-brand">*</span></label>
-                <div class="seg-switch" role="radiogroup" aria-label="ใส่ลิงก์ หรือเบอร์โทร">
+                <div class="seg-switch" role="radiogroup" aria-label="ใส่ลิงก์ หรือเบอร์โทรภายใน">
                   <label><input type="radio" name="contactKind" value="link" checked><span>แนบลิงก์</span></label>
-                  <label><input type="radio" name="contactKind" value="phone"><span>เบอร์โทร</span></label>
+                  <label><input type="radio" name="contactKind" value="phone"><span>เบอร์โทรภายใน</span></label>
                 </div>
               </div>
               <input id="contactValue" name="contactValue" type="url" inputmode="url" maxlength="500" autocomplete="off" class="field h-14 w-full rounded-2xl px-4 text-[16px]" aria-describedby="contactHint contactError">
@@ -1716,7 +1716,7 @@
     // Same rules as contact() in rules.mjs
     const contactMsg = () => {
       const v = val('contactValue');
-      if (radio('contactKind') === 'phone') return !v ? 'กรอกเบอร์โทรสำหรับติดต่อ' : /^0\d{8,9}$/.test(v.replace(/[\s-]/g, '')) ? '' : 'เบอร์โทรเป็นตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0 เช่น 077913333 หรือ 0812345678';
+      if (radio('contactKind') === 'phone') return !v ? 'กรอกเบอร์โทรภายในสำหรับติดต่อ' : /^\d{4}$/.test(v.replace(/[\s-]/g, '')) ? '' : 'เบอร์โทรภายในเป็นตัวเลข 4 หลัก เช่น 1101';
       return !v ? 'กรอกลิงก์ช่องทางการติดต่อ' : /^https:\/\/\S+\.\S+/i.test(v) ? '' : 'ใส่ลิงก์ที่ขึ้นต้นด้วย https:// เช่น เพจ Facebook หรือ LINE OA';
     };
     function syncContact() {
@@ -1724,15 +1724,16 @@
       const el = $('#contactValue');
       el.type = phone ? 'tel' : 'url';
       el.inputMode = phone ? 'numeric' : 'url';
-      el.maxLength = phone ? 10 : 500;
-      el.placeholder = phone ? 'ตัวเลข 9–10 หลัก เช่น 0812345678' : 'https://www.facebook.com/... หรือ https://line.me/...';
-      if (phone) el.value = el.value.replace(/\D/g, '').slice(0, 10);
+      el.maxLength = phone ? 4 : 500;
+      el.placeholder = phone ? 'เบอร์โทรภายใน 4 หลัก เช่น 1101' : 'https://www.facebook.com/... หรือ https://line.me/...';
+      // Digits only, not cut to 4: an older number (0812345678) on a returned work shows the error instead of turning into 0812
+      if (phone) el.value = el.value.replace(/\D/g, '');
     }
     syncContact();
-    // A phone number takes digits only (a pasted 081-234-5678 becomes 0812345678)
+    // An internal number takes digits only, at most 4
     $('#contactValue').addEventListener('input', (e) => {
       if (radio('contactKind') !== 'phone') return;
-      const d = e.target.value.replace(/\D/g, '').slice(0, 10);
+      const d = e.target.value.replace(/\D/g, '').slice(0, 4);
       if (d !== e.target.value) e.target.value = d;
     });
 
@@ -2317,7 +2318,7 @@
           ['ชื่องาน', sub.title], ['หน่วยงาน', sub.unit], [radio('creditKind') === 'source' ? 'ที่มา' : 'ผู้ออกแบบ', val('designer')], ['ประเภทข่าว', cats().join(', ')], ['ไฟล์งาน', `${n('art')} ไฟล์`], ['ใครเห็นได้', aud],
         ],
       }[type];
-      rows.push([radio('contactKind') === 'phone' ? 'เบอร์โทรติดต่อ' : 'ลิงก์ติดต่อ', val('contactValue')]);
+      rows.push([radio('contactKind') === 'phone' ? 'เบอร์โทรภายใน' : 'ลิงก์ติดต่อ', val('contactValue')]);
       $('#doneSummary').innerHTML = rows.map(([k, v]) => `<div><dt class="text-[13px] text-ink2">${k}</dt><dd class="font-display text-[16px] font-medium">${esc(v)}</dd></div>`).join('');
       $('#trackLink').href = `inbox.html?ref=${encodeURIComponent(sub.ref)}`;
       $('#trackLink').lastChild.textContent = ' ติดตามสถานะในข่าวของฉัน';
