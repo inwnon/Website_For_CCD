@@ -155,6 +155,8 @@
     .acct-av img { height: 100%; width: 100%; object-fit: cover; }
     .acct-btn .acct-av { height: 38px; width: 38px; font-size: 16px; }
     .acct-dot { pointer-events: none; position: absolute; right: -3px; top: -3px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: rgb(var(--red)); color: rgb(var(--shell)); font: 600 12px/1 Kanit, sans-serif; box-shadow: 0 0 0 2px rgb(var(--shell)); }
+    .nav-n { pointer-events: none; position: absolute; left: 23px; top: 3px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: rgb(var(--red)); color: rgb(var(--shell)); font: 600 11px/1 Kanit, sans-serif; box-shadow: 0 0 0 2px rgb(var(--shell)); }
+    #navDrawer .nav-n { position: static; margin-left: auto; min-width: 22px; height: 22px; font-size: 12px; box-shadow: none; }
     .acct-panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 70; width: min(336px, calc(100vw - 24px)); max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; text-align: left;
       border: 1px solid rgb(var(--line)); border-radius: 22px; background: rgb(var(--shell)); color: rgb(var(--ink)); box-shadow: var(--shadow-float);
       transform-origin: calc(100% - 22px) -6px; opacity: 0; transform: translateY(-6px) scale(.96); pointer-events: none; visibility: hidden;
@@ -236,7 +238,7 @@
     });
   }
 
-  // ข่าวของฉัน and กล่องข้อความ live in this menu only, not in the menu row (ติดต่อเรา is in the menu row)
+  // ข่าวของฉัน lives in this menu only; ข้อความ is here and in the menu row too (so is ติดต่อเรา, in the row only)
   const unreadBadge = (n) => (n ? `<span class="acct-n">${n}<span class="sr-only"> รายการใหม่</span></span>` : '');
 
   function menuHtml(me) {
@@ -253,12 +255,12 @@
     const modLabel = modules.every((m) => m.id === 'requests') ? 'ส่งคำของานสื่อสารองค์กร' : 'งานสื่อสารองค์กร';
     const moduleTools = modules.length ? `<div class="acct-grp"><p class="acct-label">${modLabel}</p>${modules.map((m) => `<a class="acct-item" href="${m.href}">${svg(m.icon)}<span>${m.label}</span>${m.id === 'requests' && me.requestsPending ? `<span class="acct-n">${me.requestsPending}<span class="sr-only"> คำขอรอพิจารณา</span></span>` : ''}</a>`).join('')}</div>` : '';
     const prTools = u.role === 'pr' || u.role === 'admin'
-      ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr.html', 'desk', 'งานที่ส่งเข้ามา', me.prUnread ? `<span class="acct-n">${me.prUnread}<span class="sr-only"> งานใหม่</span></span>` : '')}${item('messages.html', 'chat', 'กล่องข้อความ', unreadBadge(me.prMessagesUnread))}${item('pr-news.html', 'news', 'จัดการข่าว')}${item('pr-collections.html', 'book', 'อัลบั้มข่าว')}${item('report.html', 'chart', 'รายงาน')}${u.role === 'admin' ? item('chanon.html', 'gear', 'ตั้งค่าระบบ') : ''}</div>`
+      ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr.html', 'desk', 'งานที่ส่งเข้ามา', me.prUnread ? `<span class="acct-n">${me.prUnread}<span class="sr-only"> งานใหม่</span></span>` : '')}${item('messages.html', 'chat', 'ข้อความ', unreadBadge(me.prMessagesUnread))}${item('pr-news.html', 'news', 'จัดการข่าว')}${item('pr-collections.html', 'book', 'อัลบั้มข่าว')}${item('report.html', 'chart', 'รายงาน')}${u.role === 'admin' ? item('chanon.html', 'gear', 'ตั้งค่าระบบ') : ''}</div>`
       : u.role === 'coordinator' ? `<div class="acct-grp">${item('report.html', 'chart', 'รายงานของหน่วยงาน')}</div>`
       : u.role === 'intern' ? `<div class="acct-grp"><p class="acct-label">งานประชาสัมพันธ์</p>${item('pr-import.html', 'news', 'นำเข้าข่าวย้อนหลัง')}</div>` : '';
     return `<div class="acct-id"><span class="acct-av">${avatar(u)}</span><div style="min-width:0"><p class="acct-name">${esc(u.name || u.email)}</p>${u.name ? `<p class="acct-mail">${esc(u.email)}</p>` : ''}<span class="acct-role">${esc(roleName(u))}${aff ? ` ${esc(aff)}` : ''}</span></div></div>
       ${u.developer ? `<div class="acct-grp"><label class="acct-label" for="acctRoleSel">สลับบทบาท</label>${roleSelect(u, 'acct-roles', '').replace('<select ', '<select id="acctRoleSel" ')}</div>` : ''}
-      <div class="acct-grp">${item('inbox.html', 'inbox', 'ข่าวของฉัน')}${isDesk(u) ? '' : item('messages.html', 'chat', 'กล่องข้อความ', unreadBadge(me.messagesUnread))}${isDesk(u) ? item(ADD_NEWS, 'send', 'เพิ่มข่าว') : window.baseRole(u) !== 'external' ? item('submit.html', 'send', 'ส่งข่าว') : ''}</div>
+      <div class="acct-grp">${item('inbox.html', 'inbox', 'ข่าวของฉัน')}${isDesk(u) ? '' : item('messages.html', 'chat', 'ข้อความ', unreadBadge(me.messagesUnread))}${isDesk(u) ? item(ADD_NEWS, 'send', 'เพิ่มข่าว') : window.baseRole(u) !== 'external' ? item('submit.html', 'send', 'ส่งข่าว') : ''}</div>
       ${prTools}
       ${moduleTools}
       <div class="acct-grp"><p class="acct-label">บัญชีและการตั้งค่า</p>${item('login.html?profile=1', 'edit', 'แก้ไขโปรไฟล์และสังกัด')}${item('#notify', 'bell', 'การแจ้งเตือนทางอีเมล')}${item('privacy.html#rights', 'shield', 'ข้อมูลส่วนบุคคลของฉัน')}${themeRow()}</div>
@@ -275,6 +277,16 @@
   }
   window.ME.then((me) => { if (me.user && !document.getElementById('login')) loadBell(); });
 
+  // ข้อความ in the menu row: its unread count sits over the icon, out of the flow, so the centred row does not move
+  // when it appears; the ☰ drawer copies the link with it
+  function navMessagesBadge(me) {
+    const n = me.user ? (isDesk(me.user) ? me.prMessagesUnread : me.messagesUnread) || 0 : 0;
+    document.querySelectorAll('header nav a[href="messages.html"]').forEach((a) => {
+      a.querySelectorAll('.nav-n, .nav-n-sr').forEach((s) => s.remove());
+      if (n) a.insertAdjacentHTML('beforeend', `<span class="nav-n" aria-hidden="true">${n}</span><span class="nav-n-sr sr-only"> ใหม่ ${n} รายการ</span>`);
+    });
+  }
+
   let wired = false;
   async function renderAccountButton() {
     const old = document.getElementById('login');
@@ -282,6 +294,7 @@
     if (!document.getElementById('acctCss')) document.head.insertAdjacentHTML('beforeend', `<style id="acctCss">${CSS}</style>`);
     const me = await window.ME;
     const u = me.user;
+    navMessagesBadge(me);
     let wrap = document.getElementById('acct');
     if (!wrap) {
       wrap = document.createElement('div');

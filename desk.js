@@ -21,7 +21,7 @@
   /** @type {any[]} */
   const MENU = [
     { id: 'inbox', href: 'pr.html', label: 'งานที่ส่งเข้ามา', roles: ['pr', 'admin'] },
-    { id: 'messages', href: 'messages.html', label: 'กล่องข้อความ', roles: ['pr', 'admin'] },
+    { id: 'messages', href: 'messages.html', label: 'ข้อความ', roles: ['pr', 'admin'] },
     { id: 'news', href: 'pr-news.html', label: 'จัดการข่าว', roles: ['pr', 'admin'] },
     { id: 'collections', href: 'pr-collections.html', label: 'อัลบั้มข่าว', roles: ['pr', 'admin', 'intern'] },
     // เพิ่มข่าว: the PR team's own story of the day, live at once (pr-import.html?mode=add)

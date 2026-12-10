@@ -5,7 +5,7 @@
 //   <div id="alertSlot"></div> in the side bar gets the on/off switch (kept in this browser)
 //   [data-arrivals-badge] gets the number of work the PR team has not read yet (the menu item งานที่ส่งเข้ามา);
 //   the red dot on the account button follows the same number
-//   [data-messages-badge] gets the number of those whose last message is the sender's (the menu item กล่องข้อความ)
+//   [data-messages-badge] gets the number of those whose last message is the sender's (the menu item ข้อความ)
 //   [data-requests-badge] gets the number of คำขอใช้บริการ waiting for the PR team (the menu item คำขอใช้บริการ)
 //   window.onArrivals(items) is called with the new work (pr.html refreshes its list)
 // A new คำขอใช้บริการ is the most urgent: a card in the middle of the screen with a louder chime that rings again until
