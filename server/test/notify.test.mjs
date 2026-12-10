@@ -53,6 +53,13 @@ describe('news in the bell', () => {
     assert.ok((await notes(pr)).some((x) => x.kind === 'pr.message' && x.text.includes('ส่งภาพเพิ่มแล้วครับ')));
     assert.ok(!(await notes(staff)).some((x) => x.kind.startsWith('pr.')));
   });
+  test('the email for a PR message opens ข้อความ, where the sender can reply', async () => {
+    assert.equal((await staff.call('PUT', '/api/me/notify', { status: true, message: true })).status, 200);
+    assert.equal((await pr.call('POST', `/api/pr/submissions/${ref}/messages`, { text: 'ขอชื่อผู้ถ่ายภาพด้วย' })).status, 201);
+    const mail = await one(`select body from email_outbox where ref = $1 and kind = 'submission.message' order by id desc limit 1`, [ref]);
+    assert.match(mail.body, new RegExp(`messages\\.html\\?ref=${ref}`));
+    assert.doesNotMatch(mail.body, /inbox\.html\?ref=/);
+  });
 });
 
 describe('who reads which notices', () => {

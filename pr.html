@@ -1359,7 +1359,11 @@
       $$('#pubForm [aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
     }
     $('#pubForm').addEventListener('change', (e) => {
-      if (e.target.name === 'when') { $('#pAt').hidden = e.target.value !== 'later'; if (!$('#pAt').hidden) $('#pAt').focus(); }
+      if (e.target.name === 'when') {
+        $('#pAt').hidden = e.target.value !== 'later';
+        // ตั้งเวลา is for later: the picker starts at this minute, Thailand time (the time is sent as +07:00)
+        if (!$('#pAt').hidden) { $('#pAt').min = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 16); $('#pAt').focus(); }
+      }
       if (e.target.name === 'cover' || e.target.name === 'gallery') paintTiles();
       if (e.target.name === 'paud') syncAud();
       // วิดีโอเสียงตามสาย is a story's one category: choosing it clears the others, and another one clears it
@@ -1406,7 +1410,9 @@
       clearPubErrors();
       const s = detailData.submission;
       const later = $('input[name=when]:checked').value === 'later';
-      if (later && !$('#pAt').value) { const el = $('[data-err=publishAt]'); el.textContent = 'เลือกวันและเวลาเผยแพร่'; el.hidden = false; $('#pAt').focus(); return; }
+      const atErr = !later ? '' : !$('#pAt').value ? 'เลือกวันและเวลาเผยแพร่'
+        : new Date(`${$('#pAt').value}:00+07:00`) <= new Date() ? 'เวลานี้ผ่านไปแล้ว เลือกเวลาหลังจากนี้ หรือเลือกเผยแพร่ทันที' : '';
+      if (atErr) { const el = $('[data-err=publishAt]'); el.textContent = atErr; el.hidden = false; $('#pAt').setAttribute('aria-invalid', 'true'); $('#pAt').focus(); return; }
       const body = {
         title: $('#pTitle').value, lead: $('#pLead').value, body: $('#pBody').value,
         titleEn: $('#pTitleEn').value, bodyEn: $('#pBodyEn').value, slug: $('#pSlug').value, videoUrl: $('#pVideo').value, albumUrl: $('#pAlbum').value.trim(), albumLinks: pubAlbums().get(),
