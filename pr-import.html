@@ -149,12 +149,12 @@
               </div>
               <div id="photoGrid" class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-6"></div>
               <label id="drop" class="drop mt-2 flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-dashed border-line px-5 py-4">
-                <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,.heic" multiple class="sr-only">
+                <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only">
                 <span class="drop-icon bg-grad grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white shadow-glow" aria-hidden="true">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-9 7"/></svg>
                 </span>
                 <span><span class="block font-display text-[15px] font-semibold">เพิ่มภาพจากเครื่อง <span class="text-purple underline underline-offset-4">เลือกไฟล์</span> หรือลากมาวาง</span>
-                <span class="block text-[13px] text-ink2">JPG, PNG, WebP, HEIC ไม่เกิน 5 MB ต่อภาพ</span></span>
+                <span class="block text-[13px] text-ink2">JPG, PNG, WebP ไม่เกิน 5 MB ต่อภาพ</span></span>
               </label>
               <span id="photosErr" class="err" hidden></span>
             </section>
@@ -418,7 +418,7 @@
         bmp.close?.();
         const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
         p.url = URL.createObjectURL(blob || p.file);
-      } catch (e) { p.url = URL.createObjectURL(p.file); } // a kind the browser cannot shrink (HEIC on some browsers): as it is
+      } catch (e) { p.url = URL.createObjectURL(p.file); } // a picture the browser cannot shrink: as it is
       p.ready = true;
       const img = document.querySelector(`#photoGrid [data-id="${p.id}"] img`);
       if (img) { img.src = p.url; img.hidden = false; }
@@ -473,7 +473,9 @@
     });
     function addFiles(list) {
       for (const f of list) {
-        if (!/^image\//.test(f.type) && !/\.heic$/i.test(f.name)) { toast(`${f.name} ไม่ใช่ไฟล์ภาพ`, true); continue; }
+        // HEIC (iPhone photos) cannot be published: how to send JPG instead (same text as heicRefused in files.mjs)
+        if (/\.hei[cf]$/i.test(f.name)) { toast(`${f.name}: ยังไม่รับภาพ HEIC ส่งเป็น JPG หรือ PNG แทน (iPhone: การตั้งค่า > กล้อง > รูปแบบ > เข้ากันได้มากที่สุด)`, true); continue; }
+        if (!/^image\//.test(f.type)) { toast(`${f.name} ไม่ใช่ไฟล์ภาพ`, true); continue; }
         if (f.size > 5 * 1024 * 1024) { toast(`${f.name} ใหญ่เกิน 5 MB`, true); continue; }
         const p = { id: pid(), kind: 'file', file: f, url: '', ready: false, on: true };
         photos.push(p);
