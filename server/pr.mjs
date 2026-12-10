@@ -1,7 +1,7 @@
 // PR desk — everything here needs role pr or admin (pr.html)
 // - GET    /api/pr/submissions?status=&type=&q=&unread=1&limit=&offset=   list + counts per status
 // - GET    /api/pr/submissions/:ref                    full item, sender profile, published story
-// - GET    /api/pr/messages?q=&unread=1                 กล่องข้อความ: work with messages, newest message first
+// - GET    /api/pr/messages?q=&unread=1                 ข้อความ: work with messages, newest message first
 // - POST   /api/pr/submissions/:ref/unpublish          ยกเลิกการเผยแพร่: the story leaves the site, the work goes back to รอตรวจ;
 //          publishing it again updates the same story (same link, reads and history kept)
 // - POST   /api/pr/submissions/:ref/status             { status: review|writing|revise|rejected, message }
@@ -39,7 +39,7 @@ router.use('/pr', (req, res, next) => (/^\/(import|collections)(\/|$)/.test(req.
 
 // แจ้งเตือนงานใหม่ (arrivals.js): work sent or sent again since `since` (at most a day back), newest first, and the
 // server's time to ask from next, and unread: all work with something new for the PR team (the red badges).
-// messagesUnread: of those, the ones whose last message is the sender's (menu กล่องข้อความ).
+// messagesUnread: of those, the ones whose last message is the sender's (menu ข้อความ).
 // The back-office pages ask every 30 seconds (a tab in the background every 90).
 router.get('/pr/arrivals', async (req, res) => {
   const now = new Date();
@@ -68,7 +68,7 @@ router.get('/pr/arrivals', async (req, res) => {
   });
 });
 
-// กล่องข้อความ (messages.html): every sender's work with messages but what PR deleted, newest message first, the latest 200.
+// ข้อความ (messages.html): every sender's work with messages but what PR deleted, newest message first, the latest 200.
 // unread = what /api/me prMessagesUnread counts; total = all that match, more than the items when there are over 200.
 router.get('/pr/messages', async (req, res) => {
   const q = str(req.query.q, 100, 'คำค้น');
@@ -254,7 +254,7 @@ router.post('/pr/submissions/:ref/messages', limit('prMessage', { max: 120, wind
   res.status(201).json(await detail(await one('select * from submissions where id = $1', [s.id])));
 });
 
-// { messages: true } from กล่องข้อความ (messages.html), which shows only the conversation: the work is read only when the last
+// { messages: true } from ข้อความ (messages.html), which shows only the conversation: the work is read only when the last
 // word is the sender's (else something else is new, such as the work sent again), and only this person's ข้อความจากผู้ส่ง
 // notices clear, also when a teammate read the work first
 router.post('/pr/submissions/:ref/read', async (req, res) => {
