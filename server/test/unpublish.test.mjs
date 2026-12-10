@@ -177,6 +177,30 @@ describe('what readers and the sender are told', () => {
     assert.equal(new Date(listed.find((x) => x.ref === r).scheduledAt).getTime(), at.getTime());
     assert.equal(listed.find((x) => x.ref === ref).scheduledAt, undefined, 'a live story is not marked');
   });
+
+  test('ถอนข่าว: the sender sees it taken off with the reason; คืนข่าว brings it back', async () => {
+    const r = await fresh('ข่าวทดสอบถอนในหน้าข่าวของฉัน');
+    const id = (await publish(r, { title: 'ข่าวทดสอบถอนในหน้าข่าวของฉัน' })).body.news.id;
+    assert.equal((await staff.call('GET', `/api/submissions/${r}`)).body.submission.withdrawn, undefined);
+    assert.equal((await pr.call('POST', `/api/pr/news/${id}/withdraw`, { reason: 'ข้อมูลในข่าวคลาดเคลื่อน' })).status, 200);
+    const listed = (await staff.call('GET', '/api/submissions')).body.submissions.find((x) => x.ref === r);
+    assert.equal(listed.status, 'published');
+    assert.equal(listed.withdrawn.reason, 'ข้อมูลในข่าวคลาดเคลื่อน');
+    assert.ok(listed.withdrawn.at);
+    assert.equal((await pr.call('POST', `/api/pr/news/${id}/restore`)).status, 200);
+    assert.equal((await staff.call('GET', `/api/submissions/${r}`)).body.submission.withdrawn, undefined);
+  });
+
+  test('ยกเลิกการเผยแพร่ keeps ข่าวเด่น for เผยแพร่อีกครั้ง, off the site meanwhile; ถอนข่าว clears it', async () => {
+    const r = await fresh('ข่าวทดสอบข่าวเด่นหลังยกเลิก');
+    const id = (await publish(r, { title: 'ข่าวทดสอบข่าวเด่นหลังยกเลิก', featured: true })).body.news.id;
+    assert.equal((await pr.call('POST', `/api/pr/submissions/${r}/unpublish`)).status, 200);
+    assert.equal((await pr.call('GET', `/api/pr/submissions/${r}`)).body.news.featured, true, 'the publish dialog starts with it on');
+    assert.ok(!(await anon.call('GET', '/api/news?featured=1&limit=48')).body.items.some((n) => n.id === id), 'not on the home page');
+    assert.equal((await publish(r, { title: 'ข่าวทดสอบข่าวเด่นหลังยกเลิก', featured: true })).status, 201);
+    assert.equal((await pr.call('POST', `/api/pr/news/${id}/withdraw`, { reason: 'ทดสอบถอนข่าวเด่น' })).status, 200);
+    assert.equal((await query('select featured from news where id = $1', [id])).rows[0].featured, false);
+  });
 });
 
 describe('เผยแพร่อีกครั้ง after the sender resends', () => {

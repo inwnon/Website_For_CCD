@@ -46,16 +46,21 @@ async function moveBack({ from, to }) {
 
 // ---- Loading and shaping (shared with pr.mjs) ----
 export async function loadThread(ids) {
-  if (!ids.length) return { events: new Map(), messages: new Map(), files: new Map(), scheduled: new Map() };
+  if (!ids.length) return { events: new Map(), messages: new Map(), files: new Map(), scheduled: new Map(), withdrawn: new Map() };
   const group = (rows) => rows.reduce((m, r) => m.set(r.submission_id, [...(m.get(r.submission_id) || []), r]), new Map());
-  const [ev, msg, files, later] = await Promise.all([
+  const [ev, msg, files, off] = await Promise.all([
     query('select submission_id, status, at from submission_events where submission_id = any($1) order by at, id', [ids]),
     query('select submission_id, side, display_name, body, created_at from messages where submission_id = any($1) order by created_at, id', [ids]),
     query('select * from submission_files where submission_id = any($1) order by kind, position', [ids]),
-    // ตั้งเวลาเผยแพร่: published work whose story goes up later
-    query("select s.id, n.published_at from submissions s join news n on n.id = s.news_id where s.id = any($1) and s.status = 'published' and n.published_at > now()", [ids]),
+    // Published work whose story is not live: ตั้งเวลาเผยแพร่ (goes up later) or ถอนข่าว on pr-news
+    query(`select s.id, n.published_at, n.withdrawn_at, n.withdrawn_reason from submissions s join news n on n.id = s.news_id
+      where s.id = any($1) and s.status = 'published' and (n.published_at > now() or n.withdrawn_at is not null)`, [ids]),
   ]);
-  return { events: group(ev.rows), messages: group(msg.rows), files: group(files.rows), scheduled: new Map(later.rows.map((r) => [r.id, r.published_at])) };
+  return {
+    events: group(ev.rows), messages: group(msg.rows), files: group(files.rows),
+    scheduled: new Map(off.rows.filter((r) => !r.withdrawn_at).map((r) => [r.id, r.published_at])),
+    withdrawn: new Map(off.rows.filter((r) => r.withdrawn_at).map((r) => [r.id, { at: r.withdrawn_at, reason: r.withdrawn_reason }])),
+  };
 }
 
 // Files come ordered by kind, position; the first photo / art file is the cover
@@ -75,6 +80,7 @@ export function submissionOut(s, t, viewer) {
     unread: pr ? s.pr_unread : s.sender_unread, sentAt: s.sent_at, updatedAt: s.updated_at,
     ...(s.news_id ? { newsId: s.news_id, url: `news.html?id=${s.news_id}` } : {}),
     ...(t.scheduled?.has(s.id) ? { scheduledAt: t.scheduled.get(s.id) } : {}),
+    ...(t.withdrawn?.has(s.id) ? { withdrawn: t.withdrawn.get(s.id) } : {}),
     // The sender's timeline leaves out PR deleting the work and bringing it back
     history: (t.events.get(s.id) || []).filter((e) => pr || e.status !== 'rejected').map((e) => ({ status: e.status, at: e.at })),
     thread: (t.messages.get(s.id) || []).map((m) => ({
