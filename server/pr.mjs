@@ -195,9 +195,10 @@ router.post('/pr/submissions/:ref/unpublish', async (req, res) => {
   const s = await findSubmission(req.params.ref, req.user);
   if (s.status !== 'published' || !s.news_id) throw new HttpError(409, 'งานนี้ยังไม่ได้เผยแพร่');
   await tx(async (c) => {
-    // A story already taken off with ถอนข่าว keeps the reason readers were given
+    // A story already taken off with ถอนข่าว keeps the reason readers were given. ข่าวเด่น stays set (off the site, the
+    // story shows nowhere) so เผยแพร่อีกครั้ง starts with it as it was
     await c.query(`update news set withdrawn_at = coalesce(withdrawn_at, now()), withdrawn_reason = case when withdrawn_at is null then $2 else withdrawn_reason end,
-      withdrawn_by = coalesce(withdrawn_by, $3), featured = false where id = $1`, [s.news_id, UNPUBLISH_REASON, req.user.id]);
+      withdrawn_by = coalesce(withdrawn_by, $3) where id = $1`, [s.news_id, UNPUBLISH_REASON, req.user.id]);
     await c.query("update submissions set status = 'review', pr_unread = false where id = $1", [s.id]);
     await c.query("insert into submission_events (submission_id, status, actor_id) values ($1, 'unpublished', $2)", [s.id, req.user.id]);
     await audit(c, req.user, 'submission.unpublish', s.ref, `ยกเลิกการเผยแพร่ ${s.ref} กลับไปที่รอตรวจ`, { newsId: s.news_id });

@@ -329,8 +329,9 @@
       published: { label: 'เผยแพร่แล้ว', cls: 'bg-sky-soft text-sky' },
       rejected: { label: 'ลบแล้ว', cls: 'bg-surface2 text-ink2' },
     };
-    // Published with a later time: the story is not on the site yet (inbox.html says the same)
-    const statusOf = (s) => (s.status === 'published' && s.scheduledAt ? { label: 'ตั้งเวลาเผยแพร่', cls: 'bg-sky-soft text-sky' } : (PR ? STATUS_PR : STATUS)[s.status]);
+    // Published with a later time: the story is not on the site yet; taken off with ถอนข่าว (inbox.html says the same)
+    const statusOf = (s) => (s.status === 'published' && s.withdrawn ? { label: 'ถอนข่าวแล้ว', cls: 'bg-surface2 text-ink' }
+      : s.status === 'published' && s.scheduledAt ? { label: 'ตั้งเวลาเผยแพร่', cls: 'bg-sky-soft text-sky' } : (PR ? STATUS_PR : STATUS)[s.status]);
     const chip = (S) => `<span class="whitespace-nowrap rounded-full ${S.cls} px-2.5 font-display text-[12px] font-semibold leading-6">${S.label}</span>`;
 
     let profile = null;

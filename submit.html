@@ -996,7 +996,7 @@
                 </div>
               </div>
               <input id="contactValue" name="contactValue" type="url" inputmode="url" maxlength="500" autocomplete="off" class="field h-14 w-full rounded-2xl px-4 text-[16px]" aria-describedby="contactHint contactError">
-              <p id="contactHint" class="mt-2 text-[13px] text-ink2">แสดงต่อท้ายข่าวที่เผยแพร่ ให้ผู้อ่านติดต่อสอบถามได้</p>
+              <p id="contactHint" class="mt-2 text-[13px] text-ink2">ทีม PR ใช้ติดต่อคุณเมื่อต้องการข้อมูลเพิ่ม ไม่แสดงในข่าวที่เผยแพร่</p>
               <p id="contactError" class="mt-2 text-[14px] font-medium text-brand" hidden></p>
             </div>
 
@@ -2295,7 +2295,7 @@
       $('#refNo').textContent = sub.ref;
       $('#doneTitle').textContent = editing ? 'ส่งงานที่แก้ไขแล้ว!' : T.done;
       $('#doneLead').textContent = writes
-        ? 'ทีม PR จะเขียนข่าวจากเอกสารที่แนบ และแจ้งให้คุณตรวจทานก่อนเผยแพร่'
+        ? 'ทีม PR จะเขียนข่าวจากเอกสารที่แนบ และแจ้งคุณเมื่อเผยแพร่แล้ว'
         : `งานประชาสัมพันธ์จะตรวจ${editing ? 'อีกครั้ง' : ''}และแจ้งผลภายใน ${REVIEW_DAYS} วันทำการ`;
       $('#stepReview').textContent = writes ? 'PR เขียนข่าว' : 'รอ PR ตรวจ';
       const now = new Date(sub.updatedAt || sub.sentAt);
@@ -2353,7 +2353,7 @@
     let doneImg = '';
     function doneCard(sub, writes, at) {
       $('#doneDlgTitle').textContent = editing ? 'ส่งงานที่แก้ไขแล้ว' : `ส่ง${TYPES[type].noun}แล้ว`;
-      $('#doneDlgLead').textContent = writes ? 'ทีม PR จะเขียนข่าวจากเอกสารที่แนบ แล้วแจ้งให้คุณตรวจทาน' : `ทีม PR จะตรวจและแจ้งผลภายใน ${REVIEW_DAYS} วันทำการ`;
+      $('#doneDlgLead').textContent = writes ? 'ทีม PR จะเขียนข่าวจากเอกสารที่แนบ แล้วแจ้งคุณเมื่อเผยแพร่' : `ทีม PR จะตรวจและแจ้งผลภายใน ${REVIEW_DAYS} วันทำการ`;
       $('#doneDlgKind').textContent = TYPES[type].noun;
       $('#doneDlgNews').textContent = sub.title;
       $('#doneDlgMeta').textContent = [sub.unit, $('#sentAt').textContent || at.toLocaleDateString('th-TH')].filter(Boolean).join(' · ');

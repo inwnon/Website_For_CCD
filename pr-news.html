@@ -227,7 +227,7 @@
     function row(n) {
       const badges = [
         n.imported && badge('bg-gold-soft text-gold', 'นำเข้าย้อนหลัง'),
-        n.featured && badge('bg-red-soft text-brand', 'ข่าวเด่น'),
+        n.featured && !n.withdrawn && badge('bg-red-soft text-brand', 'ข่าวเด่น'),
         n.scheduled && !n.withdrawn && badge('bg-sky-soft text-sky', `ตั้งเวลา ${day(n.publishedAt)}`),
         n.audience !== 'สาธารณะ' && badge('bg-purple-soft text-purple', esc(n.audience)),
         n.withdrawn && badge('bg-brand text-white dark:text-bg', 'ถอนแล้ว'),
