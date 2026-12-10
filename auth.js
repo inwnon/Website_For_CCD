@@ -155,6 +155,8 @@
     .acct-av img { height: 100%; width: 100%; object-fit: cover; }
     .acct-btn .acct-av { height: 38px; width: 38px; font-size: 16px; }
     .acct-dot { pointer-events: none; position: absolute; right: -3px; top: -3px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: rgb(var(--red)); color: rgb(var(--shell)); font: 600 12px/1 Kanit, sans-serif; box-shadow: 0 0 0 2px rgb(var(--shell)); }
+    .nav-n { pointer-events: none; position: absolute; left: 23px; top: 3px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: rgb(var(--red)); color: rgb(var(--shell)); font: 600 11px/1 Kanit, sans-serif; box-shadow: 0 0 0 2px rgb(var(--shell)); }
+    #navDrawer .nav-n { position: static; margin-left: auto; min-width: 22px; height: 22px; font-size: 12px; box-shadow: none; }
     .acct-panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 70; width: min(336px, calc(100vw - 24px)); max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; text-align: left;
       border: 1px solid rgb(var(--line)); border-radius: 22px; background: rgb(var(--shell)); color: rgb(var(--ink)); box-shadow: var(--shadow-float);
       transform-origin: calc(100% - 22px) -6px; opacity: 0; transform: translateY(-6px) scale(.96); pointer-events: none; visibility: hidden;
@@ -236,7 +238,7 @@
     });
   }
 
-  // ข่าวของฉัน and กล่องข้อความ live in this menu only, not in the menu row (ติดต่อเรา is in the menu row)
+  // ข่าวของฉัน lives in this menu only; กล่องข้อความ is here and in the menu row too (so is ติดต่อเรา, in the row only)
   const unreadBadge = (n) => (n ? `<span class="acct-n">${n}<span class="sr-only"> รายการใหม่</span></span>` : '');
 
   function menuHtml(me) {
@@ -275,6 +277,16 @@
   }
   window.ME.then((me) => { if (me.user && !document.getElementById('login')) loadBell(); });
 
+  // กล่องข้อความ in the menu row: its unread count sits over the icon, out of the flow, so the centred row does not move
+  // when it appears; the ☰ drawer copies the link with it
+  function navMessagesBadge(me) {
+    const n = me.user ? (isDesk(me.user) ? me.prMessagesUnread : me.messagesUnread) || 0 : 0;
+    document.querySelectorAll('header nav a[href="messages.html"]').forEach((a) => {
+      a.querySelectorAll('.nav-n, .nav-n-sr').forEach((s) => s.remove());
+      if (n) a.insertAdjacentHTML('beforeend', `<span class="nav-n" aria-hidden="true">${n}</span><span class="nav-n-sr sr-only"> ข้อความใหม่ ${n} รายการ</span>`);
+    });
+  }
+
   let wired = false;
   async function renderAccountButton() {
     const old = document.getElementById('login');
@@ -282,6 +294,7 @@
     if (!document.getElementById('acctCss')) document.head.insertAdjacentHTML('beforeend', `<style id="acctCss">${CSS}</style>`);
     const me = await window.ME;
     const u = me.user;
+    navMessagesBadge(me);
     let wrap = document.getElementById('acct');
     if (!wrap) {
       wrap = document.createElement('div');
