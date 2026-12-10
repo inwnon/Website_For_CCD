@@ -17,7 +17,7 @@ import sharp from 'sharp';
 import { stripGps } from './exif.mjs';
 import { HttpError } from './http.mjs';
 import { UPLOADS } from './rules.mjs';
-import { matchesName } from './security.mjs';
+import { matchesName, sniff } from './security.mjs';
 
 // libvips keeps files it has read open in its cache; on Windows an open file cannot be renamed or deleted
 // (withdrawn stories, erased accounts, the test cleanup). No cache: each file is closed when sharp is done with it.
@@ -75,6 +75,10 @@ const parser = multer({
   defParamCharset: 'utf8', // Thai file names
 }).fields(Object.entries(UPLOADS).map(([name, u]) => ({ name, maxCount: u.max })));
 
+// HEIC (iPhone photos) is refused with how to send it as JPG instead (same text in submit.html and pr-import.html)
+const HEIC_NAME = /\.hei[cf]$/i;
+const heicRefused = (name) => `${name}: ยังไม่รับภาพ HEIC ส่งเป็น JPG หรือ PNG แทน (iPhone: การตั้งค่า > กล้อง > รูปแบบ > เข้ากันได้มากที่สุด)`;
+
 export const removeTemp = (files) => Promise.all(files.map((f) => rm(f.path, { force: true })));
 
 // Express middleware: parses the upload, checks each file against its slot, sets req.data and req.uploads
@@ -91,10 +95,12 @@ export function acceptUpload(req, res, next) {
       }
       for (const f of files) {
         const u = UPLOADS[f.kind];
-        if (!u.accepts(f)) throw new HttpError(400, `ไม่รับไฟล์ ${f.originalname}`);
+        if (!u.accepts(f)) throw new HttpError(400, HEIC_NAME.test(f.originalname) ? heicRefused(f.originalname) : `ไม่รับไฟล์ ${f.originalname}`);
         if (f.size > u.maxBytes) throw new HttpError(413, `${f.originalname} ใหญ่เกิน ${Math.round(u.maxBytes / 1024 / 1024)} MB`);
         // The content must be what the name says (a renamed .exe is not a .pdf)
-        if (!(await matchesName(f.path, f.originalname))) throw new HttpError(400, `${f.originalname} ไม่ใช่ไฟล์ ${extname(f.originalname).slice(1).toUpperCase()} จริง ตรวจไฟล์แล้วแนบใหม่`);
+        if (!(await matchesName(f.path, f.originalname))) {
+          throw new HttpError(400, (await sniff(f.path)) === 'heic' ? heicRefused(f.originalname) : `${f.originalname} ไม่ใช่ไฟล์ ${extname(f.originalname).slice(1).toUpperCase()} จริง ตรวจไฟล์แล้วแนบใหม่`);
+        }
       }
       try {
         req.data = JSON.parse(req.body?.data || '{}');
@@ -136,14 +142,10 @@ export async function storeUploads(submissionId, uploads, startPositions = {}, f
       const path = join(dir, id + extname(f.originalname).toLowerCase()).replaceAll('\\', '/');
       // Photos keep their quality and camera data, but not where they were taken. First, before sharp reads the file:
       // libvips keeps files it has read open for a while, and on Windows an open file cannot be written.
-      if (/\.(jpe?g|jfif|jpe|png|webp|heic)$/i.test(f.originalname)) await stripGps(f.path);
+      if (/\.(jpe?g|jfif|jpe|png|webp)$/i.test(f.originalname)) await stripGps(f.path);
       if (f.kind === 'photo' || f.kind === 'cover' || (f.kind === 'art' && /^image\/(jpeg|png|webp)$/.test(mimeOf(f.originalname)))) {
-        try {
-          await sharp(f.path).rotate().resize(WEB_SIZE, WEB_SIZE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(abs(webPath(path)));
-        } catch {
-          // HEIC is kept as the original only (no web copy); anything else that will not decode is not an image
-          if (!/\.heic$/i.test(f.originalname)) throw new HttpError(400, `${f.originalname} ไม่ใช่ไฟล์ภาพที่ถูกต้อง`);
-        }
+        await sharp(f.path).rotate().resize(WEB_SIZE, WEB_SIZE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(abs(webPath(path)))
+          .catch(() => { throw new HttpError(400, `${f.originalname} ไม่ใช่ไฟล์ภาพที่ถูกต้อง`); });
       }
       await rename(f.path, abs(path));
       rows.push({ id, kind: f.kind, path, name: f.originalname.slice(0, 255), size: f.size, mime: mimeOf(f.originalname), position: (pos[f.kind] = (pos[f.kind] ?? -1) + 1) });
@@ -223,7 +225,7 @@ export async function publishImage(newsId, file) {
   try {
     await copyFile(src, abs(join(dir, name)));
   } catch {
-    // no web copy (e.g. HEIC): convert the original if possible
+    // no web copy (HEIC sent before it was refused): convert the original if possible
     await sharp(abs(file.path)).rotate().resize(WEB_SIZE, WEB_SIZE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(abs(join(dir, name)))
       .catch(() => { throw new HttpError(400, `แปลงภาพ ${file.name} ไม่สำเร็จ เลือกภาพอื่นแทน`); });
   }

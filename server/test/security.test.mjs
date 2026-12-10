@@ -87,6 +87,14 @@ describe('file content must match the name', () => {
     const gif = await staff.call('POST', '/api/submissions', form(banner, { art: [['a.gif', Buffer.from('GIF89a'), 'image/gif']] }));
     assert.equal(gif.status, 400);
   });
+  test('HEIC is refused with how to send JPG, also when it is named .jpg', async () => {
+    const heic = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic\0\0\0\0mif1heic', 'latin1')]);
+    for (const name of ['ภาพ.HEIC', 'ภาพ.heif', 'ภาพ.jpg']) {
+      const r = await staff.call('POST', '/api/submissions', form(NEWS, { photo: [[name, heic, 'image/heic']] }));
+      assert.equal(r.status, 400, name);
+      assert.match(r.body.error, /ยังไม่รับภาพ HEIC ส่งเป็น JPG หรือ PNG แทน \(iPhone: .*เข้ากันได้มากที่สุด\)/, name);
+    }
+  });
   test('a photo over its own limit (5 MB) is refused while it arrives, with the limit named', async () => {
     const big = Buffer.concat([await img('#468', 64, 64), Buffer.alloc(6 * 1024 * 1024)]);
     const r = await staff.call('POST', '/api/submissions', form(NEWS, { photo: [['ใหญ่.jpg', big, 'image/jpeg']] }));

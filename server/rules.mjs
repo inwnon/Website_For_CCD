@@ -140,7 +140,8 @@ export const creditMissing = (kind, ck) => (ck === 'source' ? (kind === 'news' ?
 
 const MB = 1024 * 1024;
 const DOC_EXT = /\.(pdf|docx?|pptx?|xlsx?)$/i;
-const IMAGE_EXT = /\.(jpe?g|jfif|jpe|png|webp|heic)$/i;
+// No HEIC: the sharp build here cannot decode it, so it would have no web copy and could not be published
+const IMAGE_EXT = /\.(jpe?g|jfif|jpe|png|webp)$/i;
 // Upload slots per kind: count, size per file, accepted files (submit.html uploaders).
 // Videos are links only (PLATFORMS), never uploaded files; a video may come with one cover picture (ภาพหน้าปก).
 export const UPLOADS = {
