@@ -100,6 +100,15 @@ describe('ตั้งเวลาเผยแพร่', () => {
     const live = (await pr.call('GET', `/api/pr/submissions?status=published&q=${ref}`)).body.items.find((x) => x.ref === ref);
     assert.equal(live.scheduledAt, null, 'a live story is not marked');
   });
+  test('a time already past is refused; the work stays unpublished', async () => {
+    const photo = [['d.jpg', await img('#648', 800, 600), 'image/jpeg']];
+    const s = await staff.call('POST', '/api/submissions', form({ ...NEWS, title: 'ข่าวทดสอบเวลาที่ผ่านไปแล้ว' }, { photo }));
+    const r = s.body.submission.ref;
+    const p = await publish(r, { title: 'ข่าวทดสอบเวลาที่ผ่านไปแล้ว', publishAt: new Date(Date.now() - 36e5).toISOString() });
+    assert.equal(p.status, 400, JSON.stringify(p.body));
+    assert.ok(p.body.details?.publishAt);
+    assert.equal((await pr.call('GET', `/api/submissions/${r}`)).body.submission.status, 'review');
+  });
 });
 
 describe('ข่าวที่เกี่ยวข้อง', () => {
@@ -167,5 +176,37 @@ describe('what readers and the sender are told', () => {
     const listed = (await staff.call('GET', '/api/submissions')).body.submissions;
     assert.equal(new Date(listed.find((x) => x.ref === r).scheduledAt).getTime(), at.getTime());
     assert.equal(listed.find((x) => x.ref === ref).scheduledAt, undefined, 'a live story is not marked');
+  });
+});
+
+describe('เผยแพร่อีกครั้ง after the sender resends', () => {
+  test('the story takes the new unit, credit and place', async () => {
+    await pr.call('POST', `/api/pr/submissions/${ref}/unpublish`);
+    assert.equal((await pr.call('POST', `/api/pr/submissions/${ref}/status`, { status: 'revise', message: 'แก้เครดิตภาพ' })).status, 200);
+    const again = await staff.call('PUT', `/api/submissions/${ref}`, form({ ...NEWS, unit: 'กองพัฒนานักศึกษา', credit: 'ช่างภาพคนใหม่', creditKind: 'source', place: 'หอประชุมใหญ่' }));
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+    assert.equal((await publish(ref)).status, 201);
+    const row = (await query('select unit, credit, credit_kind, place from news where id = $1', [newsId])).rows[0];
+    assert.deepEqual(row, { unit: 'กองพัฒนานักศึกษา', credit: 'ช่างภาพคนใหม่', credit_kind: 'source', place: 'หอประชุมใหญ่' });
+  });
+});
+
+describe('two PR publishing the same work at once', () => {
+  const published = async (r) => (await query(`select count(*)::int n from submission_events where status = 'published' and submission_id = (select id from submissions where ref = $1)`, [r])).rows[0].n;
+  test('first time: one story, the other gets 409', async () => {
+    const photo = [['e.jpg', await img('#846', 800, 600), 'image/jpeg']];
+    const r = (await staff.call('POST', '/api/submissions', form({ ...NEWS, title: 'ข่าวทดสอบเผยแพร่พร้อมกัน' }, { photo }))).body.submission.ref;
+    const codes = (await Promise.all([publish(r), publish(r)])).map((x) => x.status).sort();
+    assert.deepEqual(codes, [201, 409]);
+    assert.equal((await query('select count(*)::int n from news where submission_id = (select id from submissions where ref = $1)', [r])).rows[0].n, 1);
+    assert.equal(await published(r), 1);
+  });
+  test('again after ยกเลิกการเผยแพร่: published once, one message to the sender', async () => {
+    await pr.call('POST', `/api/pr/submissions/${ref}/unpublish`);
+    const [events, mails] = [await published(ref), (await query('select count(*)::int n from messages where submission_id = (select id from submissions where ref = $1)', [ref])).rows[0].n];
+    const codes = (await Promise.all([publish(ref), publish(ref)])).map((x) => x.status).sort();
+    assert.deepEqual(codes, [201, 409]);
+    assert.equal(await published(ref), events + 1);
+    assert.equal((await query('select count(*)::int n from messages where submission_id = (select id from submissions where ref = $1)', [ref])).rows[0].n, mails + 1);
   });
 });

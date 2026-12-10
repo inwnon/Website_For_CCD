@@ -90,6 +90,12 @@ describe('drafts', () => {
     assert.ok(existsSync(abs((await query('select path from draft_files where draft_id = $1', [id])).rows[0].path)));
   });
 
+  test('a guest position is kept to 120 characters in a draft, as sending allows', async () => {
+    const r = await staff.call('POST', '/api/drafts', form({ type: 'news', title: 'ร่างตำแหน่งยาว', guests: [{ name: 'สมศักดิ์', pos: 'ต'.repeat(160) }] }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal((await staff.call('GET', `/api/drafts/${r.body.draft.id}`)).body.draft.data.guests[0].pos.length, 120);
+    assert.equal((await staff.call('DELETE', `/api/drafts/${r.body.draft.id}`)).status, 200);
+  });
   test('delete; at most 20 drafts; university accounts only', async () => {
     const r = await staff.call('POST', '/api/drafts', form({ type: 'banner', title: 'ลบทิ้ง' }, { art: [await jpg('art.jpg', '#fa0')] }));
     const id = r.body.draft.id;

@@ -324,7 +324,7 @@ export function draftData(d) {
   out.albumLinks = list(d.albumLinks, MAX_ALBUM_LINKS, 500);
   out.audience = list(d.audience, 3, 10).filter((a) => AUDIENCES.includes(a));
   out.guests = (Array.isArray(d.guests) ? d.guests : []).slice(0, MAX_GUESTS).filter((g) => g && typeof g === 'object')
-    .map((g) => ({ prefix: String(g.prefix || '').slice(0, 60), name: String(g.name || '').slice(0, 100), pos: String(g.pos || '').slice(0, 160) }));
+    .map((g) => ({ prefix: String(g.prefix || '').slice(0, 60), name: String(g.name || '').slice(0, 100), pos: String(g.pos || '').slice(0, 120) }));
   out.en = d.en === true;
   return out;
 }

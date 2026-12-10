@@ -315,6 +315,7 @@ router.post('/pr/submissions/:ref/publish', async (req, res) => {
   else if (!soloOk(story.categories)) errors.categories = SOLO_MSG;
   if (!story.audience.length || !story.audience.every((a) => AUDIENCES.includes(a))) errors.audience = 'เลือกว่าใครเห็นข่าวนี้ได้';
   if (Number.isNaN(story.published_at.getTime())) errors.publishAt = 'วันเวลาเผยแพร่ไม่ถูกต้อง';
+  else if (b.publishAt && story.published_at <= new Date()) errors.publishAt = 'เวลานี้ผ่านไปแล้ว เลือกเวลาหลังจากนี้ หรือเลือกเผยแพร่ทันที';
   if (story.audience.includes('public')) story.audience = [...AUDIENCES];
 
   const files = (await query(`select * from submission_files where submission_id = $1 and kind in ('photo', 'art', 'cover') order by kind, position`, [s.id])).rows;
@@ -329,32 +330,38 @@ router.post('/pr/submissions/:ref/publish', async (req, res) => {
   // Published before and taken back (ยกเลิกการเผยแพร่): the new version goes into the same story, so its link still works
   const prev = s.news_id ? await one('select id, cover_path, gallery from news where id = $1', [s.news_id]) : null;
   const newsId = prev?.id || (await one('select gen_random_uuid() id')).id;
+  // The credit line under the picture: photographer (news), producer (video), designer (banner); the sender may have changed
+  // it, the unit or the place before เผยแพร่อีกครั้ง
+  const credit = s.credit || s.producer || s.designer;
+  const creditKind = s.type === 'banner' ? s.credit_kind || 'designer' : s.type === 'news' ? s.credit_kind : null;
   try {
     const cover = coverFile ? await publishImage(newsId, coverFile) : null;
     const gallery = [];
     for (const f of galleryFiles) gallery.push(await publishImage(newsId, f));
     await tx(async (c) => {
+      // Two of the team publishing the same work at once: the second waits here and is told it is done
+      const now = (await c.query('select status from submissions where id = $1 for update', [s.id])).rows[0];
+      if (now.status === 'published') throw new HttpError(409, 'งานนี้เผยแพร่แล้ว');
+      if (now.status === 'rejected') throw new HttpError(409, 'งานนี้ถูกลบแล้ว กู้คืนไปที่รอตรวจก่อน');
       if (prev) {
         await c.query(
           `update news set title = $2, title_en = $3, lead = $4, body = $5, body_en = $6, categories = $7, audience = $8, cover_path = $9, gallery = $10,
              video_url = $11, featured = $12, published_at = $13, album_url = $14, withdrawn_at = null, withdrawn_reason = null, withdrawn_by = null,
              body_size = $15, body_leading = $16, reviewed_by = $17, video_links = $18, album_links = $19, contact_kind = $20, contact_value = $21, slug = $22,
-             event_date = $23
+             event_date = $23, unit = $24, credit = $25, credit_kind = $26, place = $27
            where id = $1`,
           [newsId, story.title, story.title_en, story.lead, story.body, story.body_en, story.categories, story.audience, cover, gallery,
             story.video_url, story.featured, story.published_at, story.album_url, story.body_size, story.body_leading, req.user.id, story.video_links, story.album_links,
-            s.contact_kind, s.contact_value, story.slug, story.event_date],
+            s.contact_kind, s.contact_value, story.slug, story.event_date, s.unit, credit, creditKind, s.place],
         );
       } else await c.query(
         `insert into news (id, kind, submission_id, title, title_en, lead, body, body_en, unit, categories, audience, cover_path, gallery,
            video_url, credit, event_date, place, featured, published_at, created_by, album_url, body_size, body_leading, reviewed_by, video_links,
            album_links, credit_kind, contact_kind, contact_value, slug)
          values ($1, $20, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $21, $22, $23, $19, $24, $25, $26, $27, $28, $29)`,
-        // The credit line under the picture: photographer (news), producer (video), designer (banner)
         [newsId, s.id, story.title, story.title_en, story.lead, story.body, story.body_en, s.unit, story.categories, story.audience,
-          cover, gallery, story.video_url, s.credit || s.producer || s.designer, story.event_date, s.place, story.featured, story.published_at, req.user.id, s.type, story.album_url,
-          story.body_size, story.body_leading, story.video_links, story.album_links, s.type === 'banner' ? s.credit_kind || 'designer' : s.type === 'news' ? s.credit_kind : null,
-          s.contact_kind, s.contact_value, story.slug],
+          cover, gallery, story.video_url, credit, story.event_date, s.place, story.featured, story.published_at, req.user.id, s.type, story.album_url,
+          story.body_size, story.body_leading, story.video_links, story.album_links, creditKind, s.contact_kind, s.contact_value, story.slug],
       );
       await c.query(`update submissions set status = 'published', news_id = $2, sender_unread = true, pr_unread = false, pr_edit = null where id = $1`, [s.id, newsId]);
       await c.query(`insert into submission_events (submission_id, status, actor_id) values ($1, 'published', $2)`, [s.id, req.user.id]);

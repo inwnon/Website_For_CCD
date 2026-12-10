@@ -1445,7 +1445,7 @@
           ${prefixField(`guest-${i}`, g.prefix || '', `บุคคลสำคัญคนที่ ${i + 1}`)}
           <input data-guest="${i}" data-k="name" type="text" maxlength="100" value="${esc(g.name)}" placeholder="ชื่อ-นามสกุล" aria-label="ชื่อบุคคลสำคัญคนที่ ${i + 1}" class="field h-12 w-full rounded-2xl px-4 text-[16px]">
           <button type="button" data-guest-remove="${i}" aria-label="ลบบุคคลสำคัญคนที่ ${i + 1}" class="guest-remove icon-btn grid h-12 w-12 place-items-center rounded-full bg-surface2 text-brand">${ICON.x}</button>
-          <input data-guest="${i}" data-k="pos" type="text" maxlength="160" value="${esc(g.pos)}" placeholder="ตำแหน่ง / หน่วยงาน" aria-label="ตำแหน่งบุคคลสำคัญคนที่ ${i + 1}" class="person-pos field h-12 w-full rounded-2xl px-4 text-[16px]">
+          <input data-guest="${i}" data-k="pos" type="text" maxlength="120" value="${esc(g.pos)}" placeholder="ตำแหน่ง / หน่วยงาน" aria-label="ตำแหน่งบุคคลสำคัญคนที่ ${i + 1}" class="person-pos field h-12 w-full rounded-2xl px-4 text-[16px]">
         </li>`).join('');
       $('#addGuest').classList.toggle('mt-3', guests.length > 0);
       const left = MAX_GUESTS - guests.length;
